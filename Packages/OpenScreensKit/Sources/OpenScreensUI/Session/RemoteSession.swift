@@ -1232,9 +1232,12 @@ public final class RemoteSession: Identifiable {
     private func observeEngine() {
         observationTask = Task { [weak self] in
             guard let engine = self?.engine else { return }
-            for await state in Observations({ engine.connectionState }) {
-                guard let self else { return }
+            await observeValues {
+                engine.connectionState
+            } handle: { state in
+                guard let self else { return false }
                 self.engineStateChanged(state)
+                return true
             }
         }
     }

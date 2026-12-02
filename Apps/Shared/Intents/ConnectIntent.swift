@@ -84,7 +84,14 @@ struct ConnectToComputerIntent: AppIntent {
     static let description = IntentDescription(
         "Opens a remote session to one of your saved computers.",
         categoryName: "Connections")
+    #if os(macOS)
+    // macOS 15. Deprecated in macOS 26, where `supportedModes` takes precedence.
+    static let openAppWhenRun: Bool = true
+    @available(macOS 26.0, *)
+    static var supportedModes: IntentModes { .foreground }
+    #else
     static let supportedModes: IntentModes = .foreground
+    #endif
 
     @Parameter(title: "Computer")
     var computer: ComputerEntity
@@ -106,7 +113,14 @@ struct QuickConnectIntent: AppIntent {
     static let description = IntentDescription(
         "Connects to a host name, IP address or vnc:// link.",
         categoryName: "Connections")
+    #if os(macOS)
+    // macOS 15. Deprecated in macOS 26, where `supportedModes` takes precedence.
+    static let openAppWhenRun: Bool = true
+    @available(macOS 26.0, *)
+    static var supportedModes: IntentModes { .foreground }
+    #else
     static let supportedModes: IntentModes = .foreground
+    #endif
 
     @Parameter(title: "Address", description: "A host name, IP address or vnc:// link.")
     var address: String

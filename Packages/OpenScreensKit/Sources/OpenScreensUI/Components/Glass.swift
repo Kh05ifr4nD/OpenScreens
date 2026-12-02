@@ -5,14 +5,66 @@ import SwiftUI
 // consistent material vocabulary.
 
 extension View {
+    /// Applies Liquid Glass on macOS 26+ and iOS 26+, falling back to frosted
+    /// system material on macOS 15.
+    @ViewBuilder
+    public func glassSurface<S: InsettableShape>(
+        in shape: S,
+        tint: Color? = nil,
+        isInteractive: Bool = false
+    ) -> some View {
+        if #available(macOS 26.0, *) {
+            if isInteractive {
+                glassEffect(.regular.tint(tint).interactive(), in: shape)
+            } else {
+                glassEffect(.regular.tint(tint), in: shape)
+            }
+        } else {
+            background {
+                shape
+                    .fill(.regularMaterial)
+                    .overlay {
+                        if let tint {
+                            shape.fill(tint)
+                        }
+                    }
+            }
+            .overlay {
+                shape.strokeBorder(.primary.opacity(0.12), lineWidth: 1)
+            }
+        }
+    }
+
     /// A floating glass panel with the app's standard corner radius.
     public func glassPanel(cornerRadius: CGFloat = 26, tint: Color? = nil) -> some View {
-        glassEffect(.regular.tint(tint), in: .rect(cornerRadius: cornerRadius, style: .continuous))
+        glassSurface(in: RoundedRectangle(cornerRadius: cornerRadius, style: .continuous), tint: tint)
     }
 
     /// A glass capsule that responds to touch, for controls.
     public func glassControl(tint: Color? = nil, isInteractive: Bool = true) -> some View {
-        glassEffect(.regular.tint(tint).interactive(isInteractive), in: .capsule)
+        glassSurface(in: Capsule(), tint: tint, isInteractive: isInteractive)
+    }
+
+    /// Applies the glass button style on macOS 26+ and iOS 26+, falling back
+    /// to the standard bordered button style on macOS 15.
+    @ViewBuilder
+    public func glassButtonStyle() -> some View {
+        if #available(macOS 26.0, *) {
+            buttonStyle(.glass)
+        } else {
+            buttonStyle(.bordered)
+        }
+    }
+
+    /// Applies the prominent glass button style on macOS 26+ and iOS 26+,
+    /// falling back to the standard prominent bordered style on macOS 15.
+    @ViewBuilder
+    public func glassProminentButtonStyle() -> some View {
+        if #available(macOS 26.0, *) {
+            buttonStyle(.glassProminent)
+        } else {
+            buttonStyle(.borderedProminent)
+        }
     }
 
     /// Applies `transform` only when `condition` holds.
@@ -61,7 +113,7 @@ public struct GlassIconButton: View {
                 .contentShape(.circle)
         }
         .buttonStyle(.plain)
-        .glassEffect(.regular.interactive(), in: .circle)
+        .glassSurface(in: Circle(), isInteractive: true)
         .accessibilityLabel(label)
         .help(label)
     }

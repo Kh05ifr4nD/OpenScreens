@@ -229,26 +229,26 @@ public final class AppModel {
     /// Applies preference changes that switch a service on or off.
     private func followSettings() {
         settingsTask = Task { [weak self, settings] in
-            let watched = Observations {
+            var isFirst = true
+            await observeValues {
                 WatchedSettings(
                     nearby: settings.showsNearbyComputers,
                     tailscale: settings.tailscaleEnabled,
                     tailnet: settings.tailnet,
                     sync: settings.syncsWithICloud)
-            }
-            var isFirst = true
-            for await value in watched {
-                guard let self else { return }
+            } handle: { value in
+                guard let self else { return false }
                 // The first value is the state the model was built with.
                 if isFirst {
                     isFirst = false
-                    continue
+                    return true
                 }
                 self.sync.isEnabled = value.sync
                 self.applyDiscoverySettings()
                 if value.tailscale {
                     await self.tailscale.refresh()
                 }
+                return true
             }
         }
     }

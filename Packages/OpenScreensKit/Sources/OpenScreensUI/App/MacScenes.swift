@@ -160,9 +160,7 @@ struct SessionWindow: View {
             }
             .navigationTitle(session.computer.displayName)
             .navigationSubtitle(subtitle(for: session))
-            .toolbar {
-                SessionToolbar(session: session)
-            }
+            .sessionToolbar(for: session)
             // In full screen the remote screen gets all of it: the title and
             // toolbar come back with the menu bar when the pointer goes to
             // the top, unless they are to stay.

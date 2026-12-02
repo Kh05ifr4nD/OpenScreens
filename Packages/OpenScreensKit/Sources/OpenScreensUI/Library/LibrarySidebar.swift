@@ -115,10 +115,13 @@ struct LibrarySidebar: View {
     }
 
     /// Handles computers dropped on a group. The payload is the computer's ID.
-    private func move(_ items: [String], to group: UUID) {
-        for id in items.compactMap(UUID.init(uuidString:)) {
+    @discardableResult
+    private func move(_ items: [String], to group: UUID) -> Bool {
+        let ids = items.compactMap(UUID.init(uuidString:))
+        for id in ids {
             model.library.update(id) { $0.groupID = group }
         }
+        return !ids.isEmpty
     }
 }
 
