@@ -38,7 +38,8 @@ No account, no subscription, and nothing of this project's between you and your 
   Up. [How](#a-macs-trackpad-on-the-glass).
 - **Windows, with nothing to install.** Remote Desktop as Windows itself
   speaks it: signed in with Network Level Authentication, and every pixel
-  as Windows drew it. [More](#windows-with-nothing-to-install-on-it).
+  as Windows drew it. New in 1.6.2: its look and scale, PC by PC.
+  [More](#windows-with-nothing-to-install-on-it).
 - **A folding iPhone is a laptop.** Stand an iPhone Duo up half open: the
   desktop above the fold, a MacBook's keyboard and trackpad below it.
   [See it](#an-iphone-duo-stood-up-is-a-laptop).
@@ -176,6 +177,12 @@ with your Windows account. Nothing goes on the PC.
   pointer as Windows draws it, with its shadow.
 - **A desktop the size of your screen.** Windows makes its desktop fit
   the window or the iPhone or iPad, and again whenever that changes.
+- **Windows as you want it, PC by PC.** Wallpaper, window contents while
+  dragging, animations, visual styles and font smoothing, each on or off.
+  What is left out is not sent: 0.3 MB in a session's first 10 seconds,
+  against 6.7 to 8.2 MB with all of it. Windows Scale is Windows' own, 100%
+  to 500%, and Full Resolution gives Windows every pixel of a Retina
+  screen, so text is sharp instead of scaled up.
 - **Typing that just works.** What your keyboard types arrives as typed,
   whatever keyboard layout Windows uses, and shortcuts with Ctrl, Alt or
   the Windows key are keys. Key Positions sends every key by its place
