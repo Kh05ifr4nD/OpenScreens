@@ -4245,12 +4245,18 @@ public actor TransportSession {
     /// size is kept until the server has said which it is, and is not asked
     /// for at all from a Mac, which makes its client-sized displays another
     /// way (see ``requestRemoteDisplaySize(pixelWidth:pixelHeight:pointWidth:pointHeight:)``).
+    ///
+    /// - Parameter scalePercent: How large the other computer is to draw what
+    ///   is on the desktop, for a protocol that has a say in it (Remote
+    ///   Desktop does); a VNC server has none and is not told.
     public func requestStandardDesktopSize(
         pixelWidth: UInt16,
-        pixelHeight: UInt16
+        pixelHeight: UInt16,
+        scalePercent: Int? = nil
     ) async throws {
         if let foreign {
-            try await foreign.requestDesktopSize(width: pixelWidth, height: pixelHeight)
+            try await foreign.requestDesktopSize(
+                width: pixelWidth, height: pixelHeight, scalePercent: scalePercent)
             return
         }
         let requested = PendingRemoteDisplaySize(

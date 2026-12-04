@@ -1204,6 +1204,7 @@ public final class VNCSession {
     private struct StandardDesktopSize: Equatable {
         var width: UInt16
         var height: UInt16
+        var scalePercent: Int?
     }
     /// Latest viewport reported while size updates were suspended.
     @ObservationIgnored
@@ -2103,12 +2104,17 @@ public final class VNCSession {
     /// a real screen leaves it as it is. It works in every quality mode,
     /// and does nothing with a Mac, whose client-sized displays are made by
     /// ``updateRemoteDisplaySize(viewSize:displayScale:)``.
-    public func requestStandardDesktopSize(_ size: CGSize) {
+    ///
+    /// - Parameter scalePercent: How large a Remote Desktop session is to
+    ///   draw what is on the desktop, in percent of its normal size. A VNC
+    ///   server is not told.
+    public func requestStandardDesktopSize(_ size: CGSize, scalePercent: Int? = nil) {
         guard size.width.isFinite, size.height.isFinite,
               size.width >= 1, size.height >= 1 else { return }
         let wanted = StandardDesktopSize(
             width: UInt16(min(max(size.width.rounded(), 64), 16384)),
-            height: UInt16(min(max(size.height.rounded(), 64), 16384)))
+            height: UInt16(min(max(size.height.rounded(), 64), 16384)),
+            scalePercent: scalePercent)
         guard wanted != wantedStandardDesktopSize else { return }
         wantedStandardDesktopSize = wanted
         guard connectionState.isConnected, let transport = transportSession else { return }
@@ -2121,7 +2127,8 @@ public final class VNCSession {
                       self.transportSession === transport,
                       self.connectionState.isConnected else { return }
                 try await transport.requestStandardDesktopSize(
-                    pixelWidth: wanted.width, pixelHeight: wanted.height)
+                    pixelWidth: wanted.width, pixelHeight: wanted.height,
+                    scalePercent: wanted.scalePercent)
             } catch is CancellationError {
                 return
             } catch {
@@ -4231,7 +4238,8 @@ public final class VNCSession {
         if let wantedStandardDesktopSize {
             try await transport.requestStandardDesktopSize(
                 pixelWidth: wantedStandardDesktopSize.width,
-                pixelHeight: wantedStandardDesktopSize.height)
+                pixelHeight: wantedStandardDesktopSize.height,
+                scalePercent: wantedStandardDesktopSize.scalePercent)
         }
 
         startEventProcessing(transport: transport)
@@ -4276,7 +4284,8 @@ public final class VNCSession {
         if let wantedStandardDesktopSize {
             try await transport.requestStandardDesktopSize(
                 pixelWidth: wantedStandardDesktopSize.width,
-                pixelHeight: wantedStandardDesktopSize.height)
+                pixelHeight: wantedStandardDesktopSize.height,
+                scalePercent: wantedStandardDesktopSize.scalePercent)
         }
         startEventProcessing(transport: transport)
         try await transport.connect()
