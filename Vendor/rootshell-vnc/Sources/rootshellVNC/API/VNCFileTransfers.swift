@@ -460,7 +460,9 @@ public final class VNCFileTransferController {
         // start; names the Mac already created come out numbered rather than
         // overwritten.
         if !job.announcedSessions.isEmpty {
-            job.failure = String(localized: "The connection dropped while copying. It was restarted after reconnecting.", bundle: .module)
+            job.failure = String(
+                localized: "The connection dropped while copying, and the copy started again once it was back. A file begun before the drop may be there twice, once incomplete.",
+                bundle: .module)
             job.announcedSessions = []
             // `runUpload` walks the staged tree again and recomputes which
             // special files were skipped; keeping the old list would report
