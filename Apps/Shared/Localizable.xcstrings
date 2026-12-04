@@ -449,6 +449,26 @@
         }
       }
     },
+    "A link asked to connect to %@:%lld, which is in your library. The settings and password saved for it are used." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "有链接请求连接到%1$@:%2$lld，它在你的资料库中。将使用为它保存的设置和密码。"
+          }
+        }
+      }
+    },
+    "A link asked to connect to %@:%lld. Connect only to a computer you trust." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "有链接请求连接到%1$@:%2$lld。请只连接你信任的电脑。"
+          }
+        }
+      }
+    },
     "A newer version than this one." : {
       "localizations" : {
         "zh-Hans" : {
@@ -1145,6 +1165,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "连接到${computer}"
+          }
+        }
+      }
+    },
+    "Connect to %@?" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "连接到%@？"
           }
         }
       }

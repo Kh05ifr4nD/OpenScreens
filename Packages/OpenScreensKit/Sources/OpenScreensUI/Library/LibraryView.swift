@@ -89,9 +89,9 @@ public struct LibraryView: View {
             }
         } message: { target in
             if model.library.existingComputer(host: target.host, port: target.port) != nil {
-                Text("An external link asked OpenScreens to connect to \(target.host):\(target.port) using your saved computer settings.")
+                Text("A link asked to connect to \(target.host):\(target.port), which is in your library. The settings and password saved for it are used.")
             } else {
-                Text("An external link asked OpenScreens to connect to \(target.host):\(target.port). Only connect to computers you trust.")
+                Text("A link asked to connect to \(target.host):\(target.port). Connect only to a computer you trust.")
             }
         }
         .onOpenURL { url in
@@ -108,6 +108,14 @@ public struct LibraryView: View {
             guard !locked, let link = model.pendingLink else { return }
             model.pendingLink = nil
             open(link)
+        }
+        .onChange(of: model.lock.isAuthenticating) { _, authenticating in
+            // A link waits for the lock to open. When the attempt ends with
+            // the lock still shut, the link goes, rather than being followed
+            // the next time the app is unlocked for something else.
+            if !authenticating, model.isLocked {
+                model.pendingLink = nil
+            }
         }
         #if DEBUG
         .task {
