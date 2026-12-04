@@ -5911,12 +5911,12 @@
         }
       }
     },
-    "Sound needs High Performance mode with the desktop sized to fit. Syncing adds a little delay and is best for watching video." : {
+    "Sound needs High Performance mode with the desktop sized to fit. The Mac's own speakers are then silent until the session ends, even with its sound off here: to keep the sound on the Mac, choose Remote Display. Syncing adds a little delay and is best for watching video." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "声音需要High Performance模式，并将桌面大小设为“适合此显示器”。同步会增加少许延迟，最适合观看视频。"
+            "value" : "声音需要High Performance模式，并将桌面大小设为“适合此显示器”。此时即使这里关闭了声音，Mac自己的扬声器也会静音，直到会话结束；要让声音留在Mac上，请选择“远程显示器”。同步会增加少许延迟，最适合观看视频。"
           }
         }
       }

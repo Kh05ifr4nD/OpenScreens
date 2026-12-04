@@ -258,7 +258,7 @@ struct ConnectionSettingsForm: View {
         } header: {
             Text("Sound")
         } footer: {
-            Text("Sound needs High Performance mode with the desktop sized to fit. Syncing adds a little delay and is best for watching video.")
+            Text("Sound needs High Performance mode with the desktop sized to fit. The Mac's own speakers are then silent until the session ends, even with its sound off here: to keep the sound on the Mac, choose Remote Display. Syncing adds a little delay and is best for watching video.")
         }
         .disabled(!isHighPerformance || settings.resolution != .matchWindow)
     }

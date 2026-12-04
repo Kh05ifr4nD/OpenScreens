@@ -612,6 +612,10 @@ is measured.
 
 - Choosing between the Mac's login window and a user's own session is not
   supported; a connection is always to the session the Mac offers.
+- In High Performance with the desktop sized to fit, the Mac sends its
+  sound to the device and its own speakers are silent until the session
+  ends, even with the Mac's sound turned off in OpenScreens: macOS does that,
+  not the app. With Remote Display, the Mac keeps its sound.
 - Emoji and other characters outside Unicode's basic plane cannot be typed
   into a Mac as keystrokes. Paste them instead.
 - An SSH server that only offers an RSA host key, or only
