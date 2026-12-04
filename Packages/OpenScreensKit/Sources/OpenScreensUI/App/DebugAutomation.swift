@@ -16,6 +16,11 @@ import SwiftUI
 ///     OPENSCREENS_DISPLAYS=single|allCombined|twoVirtual
 ///     OPENSCREENS_KEYBOARD=automatic|keystrokes|unicode
 ///     OPENSCREENS_OBSERVE=1                           watch without sending input
+///     OPENSCREENS_REMOTE_AUDIO=0|1                    play the Mac's sound here
+///     OPENSCREENS_WINDOWS_SCALE=150                   the scale Windows draws at, in percent
+///     OPENSCREENS_WINDOWS_FULL_RESOLUTION=1           every pixel of the screen for Windows
+///     OPENSCREENS_WINDOWS_LOOK="wallpaper=0,…"        Windows' look: wallpaper, dragging,
+///                                                     animations, styles, smoothing (1 or 0)
 ///     OPENSCREENS_SHARED_CLIPBOARD=1                  share the clipboard (off unless asked for)
 ///     OPENSCREENS_LOCK_ON_DISCONNECT=1                lock the remote Mac on leaving
 ///     OPENSCREENS_TOUCH=trackpad|touch                how touches drive the pointer
@@ -135,6 +140,28 @@ enum DebugAutomation {
             settings.sharedClipboard = environment["OPENSCREENS_SHARED_CLIPBOARD"] == "1"
             if environment["OPENSCREENS_OBSERVE"] == "1" {
                 settings.observeOnly = true
+            }
+            if let audio = environment["OPENSCREENS_REMOTE_AUDIO"] {
+                settings.remoteAudio = audio == "1"
+            }
+            if let scale = environment["OPENSCREENS_WINDOWS_SCALE"].flatMap(Int.init) {
+                settings.windowsScale = scale
+            }
+            if environment["OPENSCREENS_WINDOWS_FULL_RESOLUTION"] == "1" {
+                settings.windowsFullResolution = true
+            }
+            for part in (environment["OPENSCREENS_WINDOWS_LOOK"] ?? "").split(separator: ",") {
+                let pair = part.split(separator: "=")
+                guard pair.count == 2 else { continue }
+                let on = pair[1] != "0"
+                switch pair[0] {
+                case "wallpaper": settings.windowsLook.wallpaper = on
+                case "dragging": settings.windowsLook.windowContentsWhileDragging = on
+                case "animations": settings.windowsLook.animations = on
+                case "styles": settings.windowsLook.visualStyles = on
+                case "smoothing": settings.windowsLook.fontSmoothing = on
+                default: break
+                }
             }
             if environment["OPENSCREENS_LOCK_ON_DISCONNECT"] == "1" {
                 settings.lockOnDisconnect = true
