@@ -273,6 +273,50 @@ final class VNCFileTransferControllerTests: XCTestCase {
         XCTAssertNotNil(finished.error)
     }
 
+    /// `..` after a name is taken from wherever that name leads, and the
+    /// name can be another link of the same download: `d -> .` passes, and
+    /// `e -> d/..` would then be the folder the download was saved in.
+    func testWriterKeepsLinksFromClimbingOutThroughOtherLinks() async throws {
+        let folder = try temporaryFolder()
+        let events = WriterEvents()
+        let writer = DownloadWriter(folder: folder) { events.append($0) }
+        writer.addSession(1)
+        feed(writer, [
+            .item(session: 1, .init(kind: .folder, name: "top", level: 0)),
+            .item(session: 1, .init(kind: .folder, name: "sub", level: 1)),
+            .item(session: 1, .init(kind: .symbolicLink, name: "here", level: 2, symbolicLinkTarget: ".")),
+            .item(session: 1, .init(kind: .symbolicLink, name: "up", level: 2, symbolicLinkTarget: "../sibling")),
+            .item(session: 1, .init(kind: .symbolicLink, name: "out", level: 2, symbolicLinkTarget: "here/../..")),
+            .item(session: 1, .init(kind: .symbolicLink, name: "around", level: 2, symbolicLinkTarget: "here/..")),
+            .end(session: 1, status: 0),
+        ])
+        let finished = try await events.finished()
+        let sub = try XCTUnwrap(finished.url).appendingPathComponent("sub")
+        let manager = FileManager.default
+        XCTAssertEqual(try manager.destinationOfSymbolicLink(atPath: sub.appendingPathComponent("here").path), ".")
+        XCTAssertEqual(try manager.destinationOfSymbolicLink(atPath: sub.appendingPathComponent("up").path), "../sibling")
+        XCTAssertNil(try? manager.destinationOfSymbolicLink(atPath: sub.appendingPathComponent("out").path))
+        XCTAssertNil(try? manager.destinationOfSymbolicLink(atPath: sub.appendingPathComponent("around").path))
+        XCTAssertNotNil(finished.error)
+    }
+
+    func testOnlyLeadingStepsUpAreTakenInALink() {
+        let top = URL(fileURLWithPath: "/tmp/download/top", isDirectory: true)
+        let sub = top.appendingPathComponent("sub", isDirectory: true)
+        let safe = { (target: String, parent: URL) in
+            DownloadWriter.isSafeRelativeSymlinkTarget(target, in: parent, within: top)
+        }
+        XCTAssertTrue(safe("file", sub))
+        XCTAssertTrue(safe("./file", sub))
+        XCTAssertTrue(safe("../other/file", sub))
+        XCTAssertTrue(safe("..", sub))
+        XCTAssertFalse(safe("../..", sub))
+        XCTAssertFalse(safe("d/..", top))
+        XCTAssertFalse(safe("a/../b", sub))
+        XCTAssertFalse(safe("/etc/hosts", sub))
+        XCTAssertFalse(safe("", sub))
+    }
+
     func testWriterReportsMacErrors() async throws {
         let events = WriterEvents()
         let writer = DownloadWriter(folder: try temporaryFolder()) { events.append($0) }

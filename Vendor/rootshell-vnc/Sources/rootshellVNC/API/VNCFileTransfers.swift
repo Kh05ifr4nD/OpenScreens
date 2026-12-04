@@ -1065,9 +1065,11 @@ private enum UploadPlan {
     /// upload that held the old one would spend the rest of its life writing
     /// into a closed socket: the Mac never sees the remainder of the files and
     /// the user is told the connection closed even though the screen came back.
-    /// Asking per message means a reconnect that lands between two chunks is
-    /// invisible here, and one that lands mid-chunk surfaces as a send failure
-    /// the caller retries on the new transport.
+    /// Asking per message means a run that outlives its transport stops at
+    /// its next message instead of writing into a closed socket. A transport
+    /// that comes back is not taken up halfway: the Mac's end of the upload
+    /// went with the old one, so the controller starts the run again from
+    /// its first message.
     static func stream(
         _ roots: [Root],
         sessions: [UInt32],
@@ -1332,7 +1334,13 @@ final class DownloadWriter: @unchecked Sendable {
 
     /// Accepts only non-empty relative symlink targets whose standardized
     /// destination remains inside `root`.
-    private static func isSafeRelativeSymlinkTarget(
+    ///
+    /// Standardizing reads `..` as a step back along the text, while the
+    /// file system takes it from wherever the name before it leads, and that
+    /// name may be another link of the same download: with `d -> .`,
+    /// `d/..` is the folder above the download. So `..` is taken only at the
+    /// front, where it climbs through the folders this writer made itself.
+    static func isSafeRelativeSymlinkTarget(
         _ target: String,
         in parent: URL,
         within root: URL
@@ -1341,6 +1349,14 @@ final class DownloadWriter: @unchecked Sendable {
               !target.hasPrefix("/"),
               !target.utf8.contains(0) else {
             return false
+        }
+        var passedAName = false
+        for component in target.split(separator: "/") {
+            if component == ".." {
+                if passedAName { return false }
+            } else if component != "." {
+                passedAName = true
+            }
         }
         let parentDir = URL(fileURLWithPath: parent.path, isDirectory: true)
         var rootPath = URL(fileURLWithPath: root.path, isDirectory: true)
