@@ -3185,9 +3185,10 @@ public final class VNCSession {
             policy: configuration.reconnectionPolicy)
         // Told before the teardown, because a file upload decides there whether
         // the lost socket is a blip worth waiting out or the end of the copy.
-        connectionState = willReconnect
-            ? .reconnecting(attempt: 1, delay: 0)
-            : connectionState
+        // A reconnect already under way has said so, with its own attempt.
+        if willReconnect, !connectionState.isReconnecting {
+            connectionState = .reconnecting(attempt: 1, delay: 0)
+        }
         cleanupTransport(clearCredentials: intentionallyDisconnected)
 
         // A manual configuration restart or media-bootstrap recovery already
