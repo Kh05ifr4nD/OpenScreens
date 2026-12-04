@@ -1174,8 +1174,10 @@ public final class RemoteSession: Identifiable {
         // VNC server is simply asked for another size.
         let resizesInPlace = !computer.kind.isApple
         let needsReconnect = newSettings.quality != old.quality
-            // The Remote Desktop driver is told how keys go when it starts.
+            // The Remote Desktop driver is told how keys go when it starts,
+            // and Windows takes its look only as a session is connected to.
             || (computer.remoteProtocol == .rdp && newSettings.keyboardInput != old.keyboardInput)
+            || (computer.remoteProtocol == .rdp && newSettings.windowsLook != old.windowsLook)
             || (newSettings.resolution != old.resolution && !resizesInPlace)
             || newSettings.displays != old.displays
             || newSettings.colorDepth != old.colorDepth
@@ -1201,10 +1203,28 @@ public final class RemoteSession: Identifiable {
                     requestDisplaySize()
                 } else if let size = desktopSizeAtConnect {
                     // Back to what the desktop was before it was fitted.
-                    engine.requestStandardDesktopSize(size)
+                    engine.requestStandardDesktopSize(size, scalePercent: windowsScalePercent(fitted: false))
+                }
+            } else if computer.remoteProtocol == .rdp,
+                      newSettings.windowsScale != old.windowsScale
+                        || newSettings.windowsFullResolution != old.windowsFullResolution {
+                // Windows draws at a new scale without reconnecting.
+                if newSettings.resolution == .matchWindow {
+                    requestDisplaySize()
+                } else if remoteSize.width > 0 {
+                    engine.requestStandardDesktopSize(remoteSize, scalePercent: windowsScalePercent(fitted: false))
                 }
             }
         }
+    }
+
+    /// The scale to ask Windows for: the one chosen, and for a desktop that
+    /// fits the view with every pixel of the screen, as much again as the
+    /// screen has pixels to the point. Nil for a computer that is not
+    /// reached by Remote Desktop, which is never told one.
+    private func windowsScalePercent(fitted: Bool) -> Int? {
+        guard computer.remoteProtocol == .rdp else { return nil }
+        return fitted ? settings.windowsScalePercent(displayScale: lastDisplayScale) : settings.windowsScale
     }
 
     /// Changes the settings in force, as a session's own controls do, and
@@ -1323,9 +1343,17 @@ public final class RemoteSession: Identifiable {
     /// The engine sends the request only to a server that has said it lets
     /// a client resize its desktop, and never to a Mac.
     private func requestStandardDesktopSize() {
-        guard !computer.kind.isApple, settings.resolution == .matchWindow,
-              let size = StandardDesktop.size(
-                fitting: lastViewSize, minimum: settings.minimumDesktopSize) else { return }
+        guard !computer.kind.isApple, settings.resolution == .matchWindow else { return }
+        if computer.remoteProtocol == .rdp {
+            // Windows may be given every pixel of the screen, and draws at
+            // the scale chosen for it.
+            guard let size = settings.windowsDesktopSize(
+                fitting: lastViewSize, displayScale: lastDisplayScale) else { return }
+            engine.requestStandardDesktopSize(size, scalePercent: windowsScalePercent(fitted: true))
+            return
+        }
+        guard let size = StandardDesktop.size(
+            fitting: lastViewSize, minimum: settings.minimumDesktopSize) else { return }
         engine.requestStandardDesktopSize(size)
     }
 
@@ -2097,8 +2125,11 @@ public final class RemoteSession: Identifiable {
             configuration.foreignSession = RDPSessionDriver.factory(options: RDPSessionOptions(
                 clientName: RDPClientIdentity.name,
                 keyboardLayout: RDPClientIdentity.keyboardLayout,
+                // A desktop that fits the view is asked for with its own scale.
+                scalePercent: settings.windowsScale,
                 keysByPosition: settings.keyboardInput == .keystrokes,
-                clipboard: true))
+                clipboard: true,
+                look: settings.windowsLook))
         }
         return configuration
     }
