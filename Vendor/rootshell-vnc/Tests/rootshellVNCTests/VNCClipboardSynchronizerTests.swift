@@ -198,6 +198,25 @@ final class VNCClipboardSynchronizerTests: XCTestCase {
         XCTAssertEqual(sent, ["copied before connect", "fresh local copy"])
     }
 
+    /// A copy made on the remote computer is newer than whatever this device
+    /// held before the session, even before the remote says what it copied.
+    func testPasteAfterARemoteCopyLeavesThePreConnectClipboardBehind() {
+        let clipboard = FakeClipboard()
+        clipboard.copyOnDevice("copied before connect")
+        var sent: [String] = []
+        let synchronizer = makeSynchronizer(clipboard: clipboard) { sent.append($0) }
+        synchronizer.sharedClipboardEnabled = true
+
+        synchronizer.noteRemoteCopyRequested()
+        synchronizer.syncLocalClipboardBeforePaste()
+        XCTAssertTrue(sent.isEmpty)
+
+        // A copy made here afterwards is newer still, and goes.
+        clipboard.copyOnDevice("copied here after")
+        synchronizer.syncLocalClipboardBeforePaste()
+        XCTAssertEqual(sent, ["copied here after"])
+    }
+
     func testSharedClipboardTransfersBothDirectionsWithoutEcho() {
         let clipboard = FakeClipboard()
         var sent: [String] = []
