@@ -519,34 +519,30 @@ public final class RemoteCanvasView: NSView {
         // shortcut capture is turned off — otherwise AppKit routes them to the
         // local Edit menu where they beep and never reach the remote computer.
         let mods = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
-        if mods == .command || mods == [.command, .shift], isEditingShortcutKey(event) {
+        if mods == .command || mods == [.command, .shift],
+           let letter = commandLetter(of: event), Self.editingLetters.contains(letter) {
             keyDown(with: event)
             return true
         }
         return super.performKeyEquivalent(with: event)
     }
 
-    private func isEditingShortcutKey(_ event: NSEvent) -> Bool {
-        let editingKeys: Set<String> = ["v", "c", "x", "a", "z"]
-        if let key = event.charactersIgnoringModifiers?.lowercased(),
-           editingKeys.contains(key) {
-            return true
-        }
-        if let usKey = KeyCodes.usCharacter(forMacKeyCode: event.keyCode) {
-            return editingKeys.contains(String(usKey).lowercased())
-        }
-        return false
-    }
+    private static let editingLetters: Set<Character> = ["c", "v", "x", "a", "z"]
 
-    private func isPasteShortcut(_ event: NSEvent) -> Bool {
+    /// The letter of a shortcut made with Command and without Control: the
+    /// one the keyboard's layout types, or, where that is no Latin letter, as
+    /// with Russian or Greek, the one the key has on a US keyboard, which is
+    /// the letter the Mac's own menus answer to then. A layout such as Dvorak
+    /// types a Latin letter of its own, and that is the shortcut.
+    private func commandLetter(of event: NSEvent) -> Character? {
         let mods = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
-        guard mods.contains(.command), !mods.contains(.control) else { return false }
-        if event.charactersIgnoringModifiers?.lowercased() == "v" {
-            return true
+        guard mods.contains(.command), !mods.contains(.control) else { return nil }
+        if let typed = event.charactersIgnoringModifiers?.lowercased(),
+           typed.count == 1, let letter = typed.first,
+           letter.isASCII, letter.isLetter {
+            return letter
         }
-        return KeyCodes.usCharacter(forMacKeyCode: event.keyCode).map {
-            String($0).lowercased() == "v"
-        } ?? false
+        return KeyCodes.usCharacter(forMacKeyCode: event.keyCode)?.lowercased().first
     }
 
     private var pointerIsInside: Bool {
@@ -556,13 +552,17 @@ public final class RemoteCanvasView: NSView {
 
     public override func keyDown(with event: NSEvent) {
         guard session.canSendInput else { return }
-        if isPasteShortcut(event) {
+        let letter = commandLetter(of: event)
+        if letter == "v" {
             // Flush any pending local clipboard change into the FIFO input
             // queue ahead of ⌘V so the remote Mac always pastes the latest
             // local clipboard.
             session.clipboard.syncLocalClipboardBeforePaste()
         }
         session.hardwareKeyDown(stroke(for: event))
+        if letter == "c" || letter == "x" {
+            session.clipboard.noteRemoteCopyRequested()
+        }
         if event.modifierFlags.contains(.command) {
             // AppKit never delivers the key-up of a key pressed with Command
             // held, so the key is let go at once rather than left down.
