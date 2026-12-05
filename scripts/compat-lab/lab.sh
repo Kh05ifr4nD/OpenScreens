@@ -15,7 +15,9 @@ ports=(5901 5902 5903 5904 5905 5906 5907 5908 5911 5912 5921 5922 5931 5932 594
 
 up() {
     docker build --quiet --tag "$name" "$here" >/dev/null
-    docker stop "$name" >/dev/null 2>&1 || true
+    # Removed before it is started again: a container stopped is removed
+    # by --rm a moment later, and its name is taken until then.
+    docker rm --force "$name" >/dev/null 2>&1 || true
     local publish=()
     for port in "${ports[@]}"; do
         publish+=(--publish "127.0.0.1:$port:$port")
