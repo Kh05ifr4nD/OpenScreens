@@ -3,6 +3,22 @@
 Notable changes to OpenScreens. Versions follow
 [Semantic Versioning](https://semver.org).
 
+## 1.6.4
+
+- **KDE's Desktop Sharing.** Text typed into krfb, KDE's VNC server, from
+  the iPhone's and iPad's on-screen keyboard, with Type Text or as the saved
+  password came out without Shift: "Typed_By" as "typed-by", "%" as "5".
+  krfb presses the key a character is on and never Shift, where most servers
+  press it themselves; a keyboard's own Shift always went through. For a
+  krfb desktop OpenScreens now presses Shift around the typed characters
+  that need it on a US keyboard, and around capital letters such as "Ç" and
+  "Ü"; keys pressed on a keyboard go as they did. Clipboard text goes to it
+  as UTF-8, which is how krfb reads it: "ç" used to arrive as "�". krfb
+  25.04 on an X11 desktop is now part of the lab and passes every test there
+  but resizing, which it does not do. Text copied on a krfb desktop arrives
+  whole only in ASCII, because krfb cuts anything else short; what does
+  arrive whole is kept.
+
 ## 1.6.3
 
 - **Type Password types the password, and only that.** It used to click

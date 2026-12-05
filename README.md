@@ -293,7 +293,7 @@ is the inner screen of the Simulator's iPhone Duo, stood up half open.</sub>
 | Computer | What OpenScreens speaks to it |
 |---|---|
 | **Mac** | Apple's Screen Sharing, the way Apple's own app does: High Performance mode with sound, Standard and Full Quality. |
-| **Linux** | VNC. TigerVNC, x11vnc, wayvnc and TurboVNC each run for real in the [lab](scripts/compat-lab) that comes with the project, and sessions are tested against all four. |
+| **Linux** | VNC. TigerVNC, x11vnc, wayvnc, TurboVNC and KDE's Desktop Sharing each run for real in the [lab](scripts/compat-lab) that comes with the project, and sessions are tested against all five. |
 | **Raspberry Pi** | VNC as Raspberry Pi OS turns it on, signed in with your user name and password on the Pi. Tried against the same server set up the same way, and not yet on a Pi itself. |
 | **Windows** | Remote Desktop, built into Windows Pro, Enterprise and Education: nothing to install. Tested against Windows 11. Or VNC, through a server installed there: TightVNC and UltraVNC are tried against Windows 11, RealVNC Server not yet. |
 | **Virtual machines** | The VNC console QEMU gives a virtual machine, as Proxmox, libvirt and virt-manager show it. Keys go by their place, as from a keyboard plugged into the machine. |
@@ -484,7 +484,11 @@ inside TLS, or with RSA-AES, which is what RealVNC and Raspberry Pi OS use.
   Interfaces**, or with `sudo raspi-config`. Add the Pi in OpenScreens and
   sign in with your user name and password on the Pi.
 - **Linux.** Start a server such as TigerVNC (`vncserver`), x11vnc for the
-  screen you are sitting at, or wayvnc on a Wayland desktop. With TigerVNC,
+  screen you are sitting at, or wayvnc on a Wayland desktop. On KDE Plasma,
+  Desktop Sharing (krfb) with **Allow unattended access** and a password
+  shares the screen you are sitting at; text typed without a keyboard gets
+  the Shift a US keyboard needs, so with another layout there a few symbols
+  can come out differently. With TigerVNC,
   and wayvnc on a screen of its own, the desktop takes the size of your
   window or screen.
 - **Windows Home**, or anything else without Remote Desktop: install a VNC
@@ -505,13 +509,14 @@ for your password without.
 | wayvnc | as Raspberry Pi OS sets it up, or none | wayvnc 0.9.1 |
 | x11vnc | VNC password, with or without TLS | x11vnc 0.9.17 |
 | TurboVNC | VNC password, with or without TLS | TurboVNC 3.3.2 |
+| KDE's Desktop Sharing (krfb) | VNC password, with unattended access | krfb 25.04 on X11 |
 | TightVNC | VNC password | TightVNC 2.8.91 on Windows 11 |
 | UltraVNC | VNC password | UltraVNC 1.8.3.2 on Windows 11 |
 | QEMU's console | none | QEMU 11.1, with Windows 11 in it |
 | RealVNC Server | RSA-AES, as TigerVNC and wayvnc implement it | not yet a RealVNC server itself |
 
-TigerVNC, x11vnc, wayvnc and TurboVNC are run for real:
-[`scripts/compat-lab`](scripts/compat-lab) starts them in fourteen
+TigerVNC, x11vnc, wayvnc, TurboVNC and KDE's Desktop Sharing are run for
+real: [`scripts/compat-lab`](scripts/compat-lab) starts them in fifteen
 configurations and tests typing, the pointer, the clipboard, resizing and
 encryption against each. TightVNC and UltraVNC were tried by hand against
 Windows 11: typing English, Turkish and accented text, the pointer, the
