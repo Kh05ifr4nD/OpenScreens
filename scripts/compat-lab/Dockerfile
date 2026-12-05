@@ -7,6 +7,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         x11vnc xvfb \
         wayvnc sway foot wl-clipboard \
         xterm xdotool xclip x11-utils x11-xserver-utils xfonts-base \
+        krfb libxcb-cursor0 dbus \
         openssl ca-certificates procps \
     && rm -rf /var/lib/apt/lists/*
 

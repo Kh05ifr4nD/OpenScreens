@@ -32,6 +32,7 @@ servers only.
 | 5922 | wayvnc | as Raspberry Pi OS sets it up: TLS or RSA-AES, user name and password |
 | 5931 | TurboVNC 3.3 | VNC password |
 | 5932 | TurboVNC | TLS with a self-signed certificate, VNC password |
+| 5941 | krfb 25.04, KDE's Desktop Sharing | VNC password, as "Allow unattended access" sets it up |
 
 The password is `secret12`. The user is `demo` with `demo-secret`. Every
 server listens on 127.0.0.1 only.
@@ -43,3 +44,6 @@ Every test then runs against it.
 
 One thing is not tested: text copied on an x11vnc desktop arriving here.
 In a display with nothing but a terminal in it x11vnc does not pass it on.
+And text copied on KDE's Desktop Sharing is tried only in ASCII: krfb sends
+UTF-8 but counts its length in UTF-16 units, so anything else arrives cut
+short.

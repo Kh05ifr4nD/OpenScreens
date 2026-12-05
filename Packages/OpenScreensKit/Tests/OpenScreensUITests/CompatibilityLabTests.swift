@@ -5,8 +5,8 @@ import OpenScreensCore
 import Testing
 @testable import OpenScreensUI
 
-/// The servers of `scripts/compat-lab`: TigerVNC, x11vnc and wayvnc, set up
-/// the ways people set them up. Each test opens a real session to one of
+/// The servers of `scripts/compat-lab`: TigerVNC, x11vnc, wayvnc, TurboVNC
+/// and KDE's Desktop Sharing, set up the ways people set them up. Each test opens a real session to one of
 /// them and then looks inside the lab at what arrived there.
 ///
 /// The lab is a container that has to be running, so these tests are skipped
@@ -48,8 +48,13 @@ nonisolated enum CompatibilityLab {
         /// Whether the server signs in with a key of its own (RSA-AES).
         var presentsKey = false
         /// Whether text other than Latin-1 survives the clipboard. It takes
-        /// the clipboard extension TigerVNC introduced, which x11vnc lacks.
+        /// the clipboard extension TigerVNC introduced, which x11vnc lacks,
+        /// or a server that reads it as UTF-8, as KDE's Desktop Sharing does.
         var clipboardIsUnicode = true
+        /// Whether it survives on the way here too, when that differs. KDE's
+        /// Desktop Sharing sends UTF-8 but counts its length in UTF-16
+        /// units, so only ASCII arrives whole.
+        var clipboardFromServerIsUnicode: Bool?
         /// Where the server writes down the text it is sent, when asking
         /// the desktop for it does not work. x11vnc keeps what it is sent
         /// to itself until something pastes, and in a display with nothing
@@ -102,6 +107,8 @@ nonisolated enum CompatibilityLab {
                password: password),
         Server(name: "TurboVNC, TLS and a VNC password", port: 5932, desktop: .x11(32),
                password: password, selfSigned: true, encryption: "TLS"),
+        Server(name: "KDE's Desktop Sharing, unattended access", port: 5941, desktop: .x11(41),
+               password: password, clipboardFromServerIsUnicode: false, resizes: false),
     ]
 
     /// The servers that have to be vouched for before a session opens.
@@ -394,8 +401,8 @@ struct CompatibilityLabTests {
         // clipboard of whoever is running this.
         session.engine.setRemoteSharedClipboardEnabled(true)
         try await Task.sleep(for: .milliseconds(300))
-        let text = (server.clipboardIsUnicode ? "Copied there: çğış € " : "Copied there: ")
-            + "\(server.port)"
+        let unicode = server.clipboardFromServerIsUnicode ?? server.clipboardIsUnicode
+        let text = (unicode ? "Copied there: çğış € " : "Copied there: ") + "\(server.port)"
         let copy = switch server.desktop {
         case .x11: "printf '%s' '\(text)' | xclip -i -selection clipboard -loops 0 >/dev/null 2>&1 &"
         case .wayland: "printf '%s' '\(text)' | wl-copy >/dev/null 2>&1 &"
