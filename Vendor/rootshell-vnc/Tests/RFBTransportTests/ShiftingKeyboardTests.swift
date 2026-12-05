@@ -29,8 +29,10 @@ final class ShiftingKeyboardTests: XCTestCase {
 
     func testACharacterThatNeedsNoShiftGoesAsItIs() {
         var keyboard = ShiftingKeyboard()
-        // t, 5, ".", space, Return, é and the left arrow.
-        for keysym: UInt32 in [0x74, 0x35, 0x2E, 0x20, 0xFF0D, 0xE9, 0xFF51] {
+        // t, 5, ".", space, Return, é and the left arrow; and "<", which X
+        // keeps on the key beside the left Shift, without Shift, on US
+        // keyboards as well as European ones.
+        for keysym: UInt32 in [0x74, 0x35, 0x2E, 0x20, 0xFF0D, 0xE9, 0xFF51, 0x3C, 0x0100_003C] {
             XCTAssertEqual(keyboard.keys(down: true, keysym: keysym), [Self.down(keysym)])
             XCTAssertEqual(keyboard.keys(down: false, keysym: keysym), [Self.up(keysym)])
         }
@@ -115,6 +117,20 @@ final class ShiftingKeyboardTests: XCTestCase {
             + Self.key(false, 0x25) + Self.key(false, Self.shift)
         let sent = await connection.sentBytes()
         XCTAssertTrue(Self.contains(expected, in: sent))
+        await session.disconnect()
+    }
+
+    func testAKeyPressedOnAKeyboardGoesAsItIs() async throws {
+        // It comes with its place, and with the Shift its user held for it:
+        // "+" on a German keyboard has none, and gets none here.
+        let (session, connection) = try await connect(name: "demo@workstation (shared desktop)")
+        try await session.sendInputEvents([
+            .physicalKey(downFlag: true, key: 0x2B, keyCode: 30),
+            .physicalKey(downFlag: false, key: 0x2B, keyCode: 30),
+        ])
+        let sent = await connection.sentBytes()
+        XCTAssertTrue(Self.contains(Self.key(true, 0x2B) + Self.key(false, 0x2B), in: sent))
+        XCTAssertFalse(Self.contains(Self.key(true, Self.shift), in: sent))
         await session.disconnect()
     }
 

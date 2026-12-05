@@ -154,7 +154,9 @@ public struct HardwareKeyboard: Sendable {
         public var takesKeyCodes: Bool
         /// Every key with a place goes with its key code, whichever mode:
         /// a Remote Desktop server is told characters, but a shortcut is
-        /// the key in that place.
+        /// the key in that place; and a VNC server that types characters
+        /// by key, as KDE's Desktop Sharing does, is given Shift for text
+        /// typed without a keyboard but not for a key pressed on one.
         public var attachesKeyCodes: Bool
         public var mode: KeyboardInputMode
         /// How modifier keys are named for the remote system.

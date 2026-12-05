@@ -1797,7 +1797,11 @@ public final class RemoteSession: Identifiable {
             // Remote Desktop takes keys by their place as readily as a Mac,
             // and wants the place of every key a shortcut is made with.
             takesKeyCodes: engine.serverTakesKeyCodes || computer.remoteProtocol == .rdp || takesScanCodes,
-            attachesKeyCodes: computer.remoteProtocol == .rdp,
+            // A VNC server that does not take key codes gets the same
+            // message with one or without, and the engine tells a key
+            // pressed on a keyboard from a typed character by it. A Mac
+            // that takes them is sent them only as its mode says.
+            attachesKeyCodes: computer.remoteProtocol == .rdp || !engine.serverTakesKeyCodes,
             mode: takesScanCodes ? .keystrokes : settings.keyboardInput,
             convention: modifierConvention)
         if keyboard.configuration != configuration {

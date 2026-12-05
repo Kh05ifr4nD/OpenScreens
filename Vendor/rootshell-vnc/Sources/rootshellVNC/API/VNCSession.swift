@@ -1875,6 +1875,15 @@ public final class VNCSession {
     ///     this key, which keeps shortcuts and key repeat faithful.
     public func sendKeyEvent(downFlag: Bool, key: UInt32, keyCode: UInt16) {
         guard connectionState.isConnected, transportSession != nil else { return }
+
+        if isTraceEnabled {
+            diagnostics.protocolTrace.recordSent(
+                type: "KeyEvent",
+                data: ClientMessage.keyEvent(downFlag: downFlag, key: key).serialize(),
+                details: "key=0x\(String(key, radix: 16)) code=\(keyCode) down=\(downFlag)"
+            )
+        }
+
         enqueueInput(.physicalKey(downFlag: downFlag, keysym: outgoingKeysym(key), keyCode: keyCode))
     }
 

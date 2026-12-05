@@ -14,6 +14,12 @@ import Foundation
 /// `QEMUKeyboard`): a character of a US keyboard as that keyboard types it,
 /// and a capital letter it has no key for, such as "Ç" or "Ü", with Shift,
 /// as on the keyboards that have one. Everything else goes as it is.
+///
+/// Only characters that come without a key are given Shift. A key pressed
+/// on a keyboard comes with its place and the Shift its user held for it,
+/// and is left alone: the user's keyboard and the remote desktop's usually
+/// share a layout, and a US keyboard's idea of Shift would be wrong for
+/// "+" on a German one.
 struct ShiftingKeyboard: Sendable {
 
     struct Key: Sendable, Equatable {
@@ -60,7 +66,11 @@ struct ShiftingKeyboard: Sendable {
     /// Whether the character a keysym types needs Shift.
     static func needsShift(_ keysym: UInt32) -> Bool {
         if let key = QEMUKeyboard.usKey(for: keysym) {
-            return key.shift
+            // krfb looks a keysym up with XKeysymToKeycode, which picks a key
+            // that types it without Shift when there is one. X gives "<" the
+            // key European keyboards have beside the left Shift, on US
+            // keyboards as well, so "<" typed with Shift came out as ">".
+            return key.shift && keysym & 0x00FF_FFFF != Self.lessThan
         }
         let codePoint: UInt32
         if keysym & 0xFF00_0000 == 0x0100_0000 {
@@ -89,5 +99,6 @@ struct ShiftingKeyboard: Sendable {
     }
 
     private static let shiftKeysym: UInt32 = 0xFFE1
+    private static let lessThan: UInt32 = 0x3C
     private static let shiftKeysyms: Set<UInt32> = [0xFFE1, 0xFFE2]
 }

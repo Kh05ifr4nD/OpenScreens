@@ -1203,15 +1203,17 @@ public actor TransportSession {
     }
 
     /// The messages for a key event with the Shift KDE's Desktop Sharing
-    /// needs, or nil when the server is not that or the event is no key.
+    /// needs, or nil when the server is not that or the event is not a
+    /// character typed without a keyboard. A key pressed on a keyboard comes
+    /// with its place, and with the Shift its user held for it.
     private func shiftedKeyMessages(for event: ClientInputEvent) -> Data? {
         guard var keyboard = shiftingKeyboard else { return nil }
         defer { shiftingKeyboard = keyboard }
         let keys: [ShiftingKeyboard.Key]
         switch event {
-        case .key(let downFlag, let key), .physicalKey(let downFlag, let key, _):
+        case .key(let downFlag, let key):
             keys = keyboard.keys(down: downFlag, keysym: key)
-        case .pointer:
+        case .physicalKey, .pointer:
             return nil
         }
         return keys.reduce(into: Data()) { messages, key in
