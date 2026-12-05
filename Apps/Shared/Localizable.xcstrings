@@ -114,6 +114,16 @@
         }
       }
     },
+    "%@ didn't share their screen." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@没有共享屏幕。"
+          }
+        }
+      }
+    },
     "%@ encrypts the connection with a certificate of its own, which no authority has signed. To be sure it is the right computer, compare this with the certificate's SHA-256 fingerprint there." : {
       "localizations" : {
         "zh-Hans" : {
@@ -7125,6 +7135,16 @@
         }
       }
     },
+    "The person using %@ didn't share their screen." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在使用%@的人没有共享屏幕。"
+          }
+        }
+      }
+    },
     "The port must be a number between 1 and 65535." : {
       "localizations" : {
         "zh-Hans" : {
@@ -8289,6 +8309,16 @@
         }
       }
     },
+    "Waiting for %@ to share their screen…" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在等待%@共享屏幕…"
+          }
+        }
+      }
+    },
     "Waiting for sign in" : {
       "localizations" : {
         "zh-Hans" : {
@@ -8305,6 +8335,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在等待Mac…"
+          }
+        }
+      }
+    },
+    "Waiting for the person using it to share their screen…" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在等待对方共享屏幕…"
           }
         }
       }

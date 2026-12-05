@@ -958,6 +958,83 @@ final class TransportSessionScriptedTests: XCTestCase {
         await session.disconnect()
     }
 
+    /// A Mac that will not share its console without asking whoever is at
+    /// it says so, and the host is told: the answer can take a while.
+    func testAppleSessionChoiceSaysWhenTheConsoleUserWillBeAsked() async throws {
+        for (actions, asks) in [(UInt32(0x0000_0005), true), (0x0000_0007, false), (0x0000_0006, false)] {
+            let asked = AskedChoices()
+            let (_, session) = await Self.sessionChoiceSession(
+                allowedActions: actions,
+                consoleUser: "Agent",
+                handler: { request in
+                    await asked.record(request)
+                    return .ownSession
+                })
+            try await session.connect()
+            let requests = await asked.requests
+            XCTAssertEqual(requests.map(\.asksConsoleUser), [asks], "actions \(actions)")
+            await session.disconnect()
+        }
+    }
+
+    /// Asked to share the console, its user turned it down or let the
+    /// question go unanswered: the attempt ends, as asking again would only
+    /// put the question to them again.
+    func testAConsoleShareNobodyAgreedToEndsTheSignIn() async throws {
+        let (connection, session) = await Self.sessionChoiceSession(
+            allowedActions: 0x0000_0005,
+            consoleUser: "Agent",
+            resultStatus: 1,
+            handler: { _ in .console })
+        do {
+            try await session.connect()
+            XCTFail("Expected the attempt to end without a session")
+        } catch let error as VNCProtocolError {
+            XCTAssertEqual(
+                error,
+                .authenticationFailed(VNCProtocolError.consoleShareDeclinedReason))
+        }
+        var expected = Data([0x81])
+        expected.append(Self.appleSessionSelectionMessage(action: 0))
+        let handshakeBytes = ProtocolVersion.apple.wireBytes().count + 1
+        let sent = await connection.sentBytes()
+        XCTAssertEqual(
+            Data(sent.dropFirst(handshakeBytes).prefix(expected.count)),
+            expected)
+        await session.disconnect()
+    }
+
+    /// The Mac shows the viewer's name to whoever it asks.
+    func testTheSessionAnswerCarriesTheViewersName() async throws {
+        let (connection, session) = await Self.sessionChoiceSession(
+            allowedActions: 0x0000_0005,
+            consoleUser: "Agent",
+            viewerName: "Ayşe’s MacBook Pro",
+            handler: { _ in .console })
+        try await session.connect()
+
+        var expected = Data([0x81])
+        expected.append(Self.appleSessionSelectionMessage(
+            action: 0, viewerName: Data("Ayşe’s MacBook Pro".utf8)))
+        let handshakeBytes = ProtocolVersion.apple.wireBytes().count + 1
+        let sent = await connection.sentBytes()
+        XCTAssertEqual(
+            Data(sent.dropFirst(handshakeBytes).prefix(expected.count)),
+            expected)
+        await session.disconnect()
+    }
+
+    /// A long name is cut at a character, leaving the field a zero to end it.
+    func testALongViewerNameIsCutAtACharacter() {
+        let name = String(repeating: "a", count: 62) + "é" + "b"
+        let sent = TransportSession.sessionRequestViewerName(name)
+        XCTAssertEqual(sent, Data((String(repeating: "a", count: 62)).utf8))
+        XCTAssertEqual(
+            TransportSession.sessionRequestViewerName(String(repeating: "x", count: 80)).count,
+            63)
+        XCTAssertEqual(TransportSession.sessionRequestViewerName(""), Data("rootshell".utf8))
+    }
+
     func testAppleSessionChoiceIsNotAskedWithoutAnOwnSessionOnOffer() async throws {
         let asked = AskedChoices()
         let (connection, session) = await Self.sessionChoiceSession(
@@ -1109,6 +1186,8 @@ final class TransportSessionScriptedTests: XCTestCase {
     private static func sessionChoiceSession(
         allowedActions: UInt32,
         consoleUser: String,
+        resultStatus: UInt8 = 0,
+        viewerName: String = "rootshell",
         handler: @escaping VNCAppleSessionChoiceHandler
     ) async -> (ScriptedRFBConnection, TransportSession) {
         let connection = ScriptedRFBConnection()
@@ -1122,15 +1201,16 @@ final class TransportSessionScriptedTests: XCTestCase {
         script.append(contentsOf: [
             0x00, 0x50, // 80-byte result
             0x00, 0x01, // protocol version
-            0x00, 0x00, // success
+            resultStatus, // 0 for success
         ])
-        script.append(Data(repeating: 0, count: 76))
+        script.append(Data(repeating: 0, count: 77))
         await connection.enqueueServerBytes(script)
         let session = TransportSession(
             host: "shared.test",
             port: 5900,
             password: "",
             preferredEncodings: [.raw],
+            viewerName: viewerName,
             connection: connection,
             sessionChoiceHandler: handler)
         return (connection, session)
@@ -2323,14 +2403,17 @@ final class TransportSessionScriptedTests: XCTestCase {
         return message
     }
 
-    private static func appleSessionSelectionMessage(action: UInt8 = 1) -> Data {
+    private static func appleSessionSelectionMessage(
+        action: UInt8 = 1,
+        viewerName: Data = Data("rootshell".utf8)
+    ) -> Data {
         var request = Data(repeating: 0, count: 74)
         request[0] = 0x00
         request[1] = 0x48
         request[2] = 0x00
         request[3] = 0x01
         request[8] = action
-        let clientName = Data("rootshell".utf8)
+        let clientName = viewerName
         request.replaceSubrange(10..<(10 + clientName.count), with: clientName)
         return request
     }

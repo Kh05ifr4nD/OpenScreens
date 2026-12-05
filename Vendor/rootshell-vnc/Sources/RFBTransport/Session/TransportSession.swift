@@ -797,6 +797,9 @@ public actor TransportSession {
     /// What the remote Mac calls the displays it creates for this session,
     /// in its Displays settings and wherever else it lists them.
     private let virtualDisplayName: String
+    /// What a Mac calls this viewer when it asks whoever is at it to share
+    /// their screen.
+    private let viewerName: String
     /// Viewer refresh-rate preference. Apple's media-configuration flags only
     /// advertise the 60-fps receiver capability when this is at least 60;
     /// explicitly configured lower-rate paths leave those bits clear.
@@ -971,6 +974,7 @@ public actor TransportSession {
         displayCount: Int = 1,
         requestsVirtualDisplays: Bool = false,
         virtualDisplayName: String = "rootshell Virtual Display",
+        viewerName: String = "rootshell",
         appleMediaTilesPerFrameOverride: UInt64? = nil,
         serverRendersCursor: Bool = false,
         connection: (any RFBConnection)? = nil,
@@ -1048,6 +1052,7 @@ public actor TransportSession {
         self.requiresServerIdentity = requiresServerIdentity
         self.requestedDisplayCount = min(2, max(1, displayCount))
         self.virtualDisplayName = virtualDisplayName
+        self.viewerName = viewerName
         self.requestedFrameRate = max(1, min(120, targetFrameRate))
         self.requestsVirtualDisplays = requestsVirtualDisplays
         self.requestedAppleMediaStream = configuredEncodings.contains(.appleH264)
@@ -2466,7 +2471,8 @@ public actor TransportSession {
         var choice: VNCAppleSessionChoice?
         if let sessionChoiceHandler, AppleSessionAction.offersAChoice(actionMask) {
             let request = VNCAppleSessionChoiceRequest(
-                host: tlsIdentityHost, port: port, consoleUserName: consoleUser)
+                host: tlsIdentityHost, port: port, consoleUserName: consoleUser,
+                asksConsoleUser: AppleSessionAction.asksConsoleUser(actionMask))
             guard let answer = await sessionChoiceHandler(request) else {
                 throw VNCProtocolError.authenticationFailed(
                     VNCProtocolError.sessionChoiceDeclinedReason)
@@ -2485,10 +2491,9 @@ public actor TransportSession {
         request[2] = 0x00
         request[3] = 0x01 // protocol version
         request[8] = selection
-        // This is only the viewer's display label. Keep it deterministic and
-        // platform-neutral so the wire request is identical on macOS,
-        // Mac Catalyst, iPhone, and iPad.
-        let clientName = Data("rootshell".utf8)
+        // The Mac puts this in the question it asks whoever is at it, as the
+        // address the request comes from.
+        let clientName = Self.sessionRequestViewerName(viewerName)
         request.replaceSubrange(10..<(10 + clientName.count), with: clientName)
         try await sendControlChannel(request)
 
@@ -2506,6 +2511,13 @@ public actor TransportSession {
         let resultVersion = UInt16(result[result.startIndex]) << 8
             | UInt16(result[result.startIndex + 1])
         let status = result[result.startIndex + 2]
+        if resultVersion == 1, status != 0, selection == AppleSessionAction.requestConsole {
+            // Whoever is at the console was asked and did not say yes. Trying
+            // again would only ask them again.
+            log.info("The user at the console did not share it (status=\(status))")
+            throw VNCProtocolError.authenticationFailed(
+                VNCProtocolError.consoleShareDeclinedReason)
+        }
         guard resultVersion == 1, status == 0 else {
             throw VNCProtocolError.protocolViolation(
                 "Apple session selection failed (version=\(resultVersion), status=\(status))")
@@ -2514,6 +2526,18 @@ public actor TransportSession {
         log.info(
             "Selected Apple session action \(selection)"
                 + "\(consoleUser.map { " with \($0) at the console" } ?? "")")
+    }
+
+    /// A viewer's name as the session answer carries it: UTF-8 in a 64-byte
+    /// field, cut at a character so that a zero still ends it.
+    static func sessionRequestViewerName(_ name: String) -> Data {
+        var bytes = Data()
+        for character in name {
+            let utf8 = Data(String(character).utf8)
+            guard bytes.count + utf8.count <= 63 else { break }
+            bytes.append(utf8)
+        }
+        return bytes.isEmpty ? Data("rootshell".utf8) : bytes
     }
 
     private func readReasonString() async throws -> String {

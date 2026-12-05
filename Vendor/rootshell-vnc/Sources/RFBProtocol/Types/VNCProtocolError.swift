@@ -40,6 +40,11 @@ public enum VNCProtocolError: Error, Sendable, Equatable, LocalizedError {
     /// Mac someone else is using.
     public static let sessionChoiceDeclinedReason = "No session was chosen"
 
+    /// The reason a sign-in ends with when whoever is at a Mac's console was
+    /// asked to share it and did not: they turned it down, or did not answer
+    /// in time.
+    public static let consoleShareDeclinedReason = "The person using the Mac did not share their screen"
+
     /// The reason a session ends with when the Mac closed a separate
     /// session the viewer logged in to, as it does when that session logs out.
     public static let ownSessionEndedReason = "You logged out, or your session on the Mac ended"

@@ -8,6 +8,8 @@ import RFBTransport
 import rootshellVNC
 #if os(iOS)
 import UIKit
+#else
+import SystemConfiguration
 #endif
 
 /// One connection to a remote computer.
@@ -171,6 +173,9 @@ public final class RemoteSession: Identifiable {
     /// What the user chose when they connected. The engine's own
     /// reconnections are put the same question and get the same answer.
     @ObservationIgnored private var chosenSession: VNCAppleSessionChoice?
+    /// Who the Mac is asking to share the console the user chose, while it
+    /// waits for their answer: their name, or nothing when the Mac gave none.
+    private var consoleUserBeingAsked: String?
     @ObservationIgnored private var lastViewSize: CGSize = .zero
     /// Whether two displays are shown beside or above each other. Follows
     /// the shape of the view, and so what size was asked for each.
@@ -309,6 +314,11 @@ public final class RemoteSession: Identifiable {
             // The engine still shows how the last attempt ended while the
             // next one is getting under way.
             if isStarting { return .connecting }
+            if failureMessage == nil,
+               engine.lastError == .authenticationFailed(VNCProtocolError.consoleShareDeclinedReason) {
+                // A reconnection asks whoever is at the console again.
+                return .failed(consoleShareDeclinedMessage)
+            }
             return .failed(failureMessage ?? message)
         }
     }
@@ -323,7 +333,12 @@ public final class RemoteSession: Identifiable {
 
     /// What the connection is doing right now, for the connecting overlay.
     public var progressDescription: String? {
-        engine.connectionPhaseDescription
+        if let name = consoleUserBeingAsked {
+            return name.isEmpty
+                ? String(localized: "Waiting for the person using it to share their screen…")
+                : String(localized: "Waiting for \(name) to share their screen…")
+        }
+        return engine.connectionPhaseDescription
     }
 
     /// The mode the connection is actually running in.
@@ -624,6 +639,7 @@ public final class RemoteSession: Identifiable {
         connectTask?.cancel()
         failureMessage = nil
         chosenSession = nil
+        consoleUserBeingAsked = nil
         identityFailure = nil
         identityWasJustTrusted = false
         attemptEndedWhileAsking = nil
@@ -692,6 +708,8 @@ public final class RemoteSession: Identifiable {
                     self.failureMessage = String(localized: "\(self.computer.host) protected its connections with a certificate or key before, and is not offering to now. Someone may be intercepting the connection, or its VNC server was set up again. If you know why, forget the computer under SSH Keys in Settings and connect again.")
                 } else if reason == VNCProtocolError.sessionChoiceDeclinedReason {
                     self.failureMessage = String(localized: "No session was chosen on \(self.computer.displayName).")
+                } else if reason == VNCProtocolError.consoleShareDeclinedReason {
+                    self.failureMessage = self.consoleShareDeclinedMessage
                 } else if reason.hasPrefix("TLS handshake failed") {
                     self.failureMessage = String(localized: "A protected connection to the computer could not be set up. \(reason)")
                 } else {
@@ -1003,7 +1021,18 @@ public final class RemoteSession: Identifiable {
             }
         }
         chosenSession = choice
+        consoleUserBeingAsked = choice == .console && request.asksConsoleUser
+            ? request.consoleUserName ?? "" : nil
         return choice
+    }
+
+    /// Whoever was asked to share the console didn't say yes. The Mac waits
+    /// for an answer as long as the viewer does, so this is an answer.
+    private var consoleShareDeclinedMessage: String {
+        if let name = consoleUserBeingAsked, !name.isEmpty {
+            return String(localized: "\(name) didn't share their screen.")
+        }
+        return String(localized: "The person using \(computer.displayName) didn't share their screen.")
     }
 
     /// Continues with the session the user chose, or stops with none.
@@ -1084,6 +1113,7 @@ public final class RemoteSession: Identifiable {
         guard !hasEnded else { return }
         failureMessage = nil
         chosenSession = nil
+        consoleUserBeingAsked = nil
         if engine.connectionState.canConnect, connectTask == nil {
             if case .failed = engine.connectionState, pendingCredentials == nil, quickCredentials == nil {
                 engine.retryConnection()
@@ -2152,6 +2182,17 @@ public final class RemoteSession: Identifiable {
 
     // MARK: - Engine configuration
 
+    /// This device's name, for a Mac to tell the person at it who is asking.
+    private static var viewerName: String {
+        #if os(macOS)
+        let name = SCDynamicStoreCopyComputerName(nil, nil) as String? ?? ""
+        #else
+        let name = UIDevice.current.name
+        #endif
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? "OpenScreens" : trimmed
+    }
+
     static func configuration(for computer: Computer) -> VNCConfiguration {
         let settings = computer.settings
         let quality: VNCConfiguration.VideoQualityMode = switch settings.quality {
@@ -2181,6 +2222,9 @@ public final class RemoteSession: Identifiable {
             reconnectionPolicy: VNCReconnectionPolicy(isEnabled: settings.reconnectAutomatically))
         // What the remote Mac lists the displays it creates as.
         configuration.virtualDisplayName = "OpenScreens Display"
+        // And what it calls this device when it asks whoever is at it to
+        // share their screen.
+        configuration.viewerName = viewerName
         configuration.matchClientMinimumPointSize = minimumDesktopSize(
             for: computer, settings: computer.settings)
         if computer.remoteProtocol == .rdp {

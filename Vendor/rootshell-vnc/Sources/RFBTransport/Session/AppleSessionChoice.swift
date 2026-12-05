@@ -7,11 +7,16 @@ public struct VNCAppleSessionChoiceRequest: Sendable, Equatable {
     public let port: UInt16
     /// The name of whoever is at the console, as the Mac gives it.
     public let consoleUserName: String?
+    /// Whether the console is shared only once whoever is at it says yes:
+    /// the Mac offers to ask them, and not to share it straight away. It
+    /// waits for their answer as long as the viewer does.
+    public let asksConsoleUser: Bool
 
-    public init(host: String, port: UInt16, consoleUserName: String?) {
+    public init(host: String, port: UInt16, consoleUserName: String?, asksConsoleUser: Bool = false) {
         self.host = host
         self.port = port
         self.consoleUserName = consoleUserName
+        self.asksConsoleUser = asksConsoleUser
     }
 }
 
@@ -39,6 +44,12 @@ enum AppleSessionAction {
     /// the account the viewer signed in with; Apple's 202-byte form carries
     /// an encrypted user name and password for another.
     static let virtualDisplay: UInt8 = 2
+
+    /// Whether the console `mask` offers is shared only once whoever is at
+    /// it says yes.
+    static func asksConsoleUser(_ mask: UInt32) -> Bool {
+        console(in: mask) == requestConsole
+    }
 
     /// Whether `mask` offers both the console and a separate session, so
     /// that there is something to choose between.
