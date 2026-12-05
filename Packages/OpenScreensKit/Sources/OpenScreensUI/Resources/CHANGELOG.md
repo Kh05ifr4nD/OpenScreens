@@ -3,6 +3,33 @@
 Notable changes to OpenScreens. Versions follow
 [Semantic Versioning](https://semver.org).
 
+## 1.6.5
+
+- **Log in at a Mac's lock screen.** Offer to Type the Password at the
+  Login Window, on for every Mac unless you turned it off, never offered
+  anything: OpenScreens noticed a Mac's login window or lock screen and
+  kept it to itself. Now a card comes up over the session. Log In types the
+  password you signed in with and presses Return; Not Now puts the card
+  away, and so does clicking or typing on the Mac. It comes up when you
+  signed in with an account, on a screen of your own: sharing someone
+  else's, it would be their password the Mac asks for. A Mac's lock screen
+  shows its password field only once it is woken, and until then only its
+  clock, so OpenScreens looks again after the first click or key press.
+  Tried on a Mac mini with macOS 27 locked with Control-Command-Q, in
+  Standard and in High Performance with the desktop sized to fit: the card
+  came up and the Mac unlocked, in Standard also once the lock screen had
+  gone back to showing only its clock.
+- **Waiting for someone to share their screen.** On a Mac someone else is
+  using, choosing to share their screen can have the Mac ask them first,
+  and OpenScreens now says so while it waits: "Waiting for Ayşe to share
+  their screen…". The Mac waits for their answer as long as you do. If they
+  say no, the connection ends there, saying so, instead of reconnecting and
+  asking them again. What the Mac sends for a no could not be tried: its
+  question ignores clicks that come through screen sharing. Its question
+  also names your device now, where it said "rootshell": "A guest user
+  connecting from address Ayşe's MacBook Pro is requesting permission to
+  share your screen." This follows zlangbert's #26.
+
 ## 1.6.4
 
 - **KDE's Desktop Sharing.** Text typed into krfb, KDE's VNC server, from

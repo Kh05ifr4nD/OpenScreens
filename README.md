@@ -408,6 +408,9 @@ to the same Macs. What OpenScreens adds:
 - **A Mac someone else is using** asks, as Apple's Screen Sharing does,
   whether to share their screen or log you in to a session of your own
   beside theirs, which goes on undisturbed (in High Performance).
+- **Log in at the lock screen.** When a Mac is locked or at its login
+  window, OpenScreens offers to type the password saved for it and press
+  Return.
 - **Drag and drop with a Mac.** Drop files on the picture and they are
   copied into whatever they land on there, a folder or the desktop. Drag
   files on the Mac to the top of the picture to copy them back. Or choose

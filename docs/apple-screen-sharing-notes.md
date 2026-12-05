@@ -276,7 +276,17 @@ question to its user:
 ```
 
 The server replies with `<size: u16>`, a version and a status byte, zero for
-success, padded to the size. A viewer that reads past the question instead
+success, padded to the size.
+
+Action 0 has the Mac ask whoever is at it, in a window titled Share Screen
+Request: "A guest user connecting from address `<viewer>` is requesting
+permission to share your screen." The viewer's name is all that window says
+about who is asking. The server logs `maxtime 45`, but it waits as long as
+the viewer does: more than 80 seconds, unanswered, on macOS 27. When the
+viewer goes, the window goes with it. The window ignores clicks that come
+through screen sharing, even from a second viewer signed in as the person at
+the console, so the reply to a refusal was not seen. OpenScreens takes any
+status but zero, after asking, as a no. A viewer that reads past the question instead
 takes it for a framebuffer update: the user's name lands where a rectangle's
 encoding goes ("Agen" for `Agent`) and the next byte is taken for a message
 type.
