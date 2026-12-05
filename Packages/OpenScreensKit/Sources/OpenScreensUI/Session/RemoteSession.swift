@@ -1922,10 +1922,12 @@ public final class RemoteSession: Identifiable {
 
     public var canTypePassword: Bool { engine.canSendLoginPassword && canSendInput }
 
-    /// Types the saved account password followed by Return.
+    /// Types the saved password into whatever has the focus on the remote
+    /// screen, and nothing more: no click first and no Return after, so it
+    /// goes where the user put the cursor and the rest is theirs to do.
     public func typePassword() {
         guard canTypePassword else { return }
-        engine.sendLoginPassword()
+        engine.typeSavedPassword()
     }
 
     public var supportsCurtain: Bool { engine.supportsCurtainMode }

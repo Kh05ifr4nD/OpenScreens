@@ -1734,6 +1734,21 @@ public final class VNCSession {
         }
     }
 
+    /// Type the active connection's password into whatever has the focus on
+    /// the remote screen, and nothing else: no click to focus a field,
+    /// nothing selected or deleted first, no Return after. A sign-in dialog,
+    /// a terminal and a web page each want something different around the
+    /// password, so that is left to the user. Modifiers are let go first,
+    /// so that keys still held for the shortcut that asked for the password
+    /// don't change what is typed.
+    public func typeSavedPassword() {
+        guard canSendLoginPassword, let password = activeCredentials?.password else { return }
+        logger.info("Typing the saved password")
+        lastLoginPasswordDeliveryNanos = DispatchTime.now().uptimeNanoseconds
+        sendPasswordInputEvents(Self.loginPasswordInputEvents(
+            password: password, pacedAsTypedText: pausesBetweenTypedKeys, pressesReturn: false))
+    }
+
     private func sendLoginPasswordNow(_ password: String) {
         logger.info("Sending approved login password input")
         lastLoginPasswordDeliveryNanos = DispatchTime.now().uptimeNanoseconds
@@ -1744,10 +1759,15 @@ public final class VNCSession {
         // the Windows key and A opens Quick Settings on Windows 11.
         let selectAllModifier = serverUsesAppleModifierConvention
             ? KeyboardInputHandler.keysymSuperL : KeyboardInputHandler.keysymControlL
-        let events = Self.loginPasswordFocusInputEvents(
+        sendPasswordInputEvents(Self.loginPasswordFocusInputEvents(
             x: focusX, y: focusY, selectAllModifier: selectAllModifier)
             + Self.loginPasswordInputEvents(
-                password: password, pacedAsTypedText: pausesBetweenTypedKeys)
+                password: password, pacedAsTypedText: pausesBetweenTypedKeys))
+    }
+
+    /// Sends a password's keys, and the clicks and pauses around them, in
+    /// order through the input queue.
+    private func sendPasswordInputEvents(_ events: [SessionInputEvent]) {
         for event in events {
             switch event {
             case .key(let downFlag, let keysym):
@@ -1790,13 +1810,15 @@ public final class VNCSession {
     }
 
     /// Construct the exact ordered input sequence used by
-    /// ``sendLoginPassword()``. Modifier releases prevent a locally held or
+    /// ``sendLoginPassword()``, and without the Return by
+    /// ``typeSavedPassword()``. Modifier releases prevent a locally held or
     /// remotely latched modifier from changing the password, while a small
     /// delay after each complete key tap gives login windows time to process
     /// secure text input without separating a key-down from its key-up.
     nonisolated static func loginPasswordInputEvents(
         password: String,
-        pacedAsTypedText: Bool = false
+        pacedAsTypedText: Bool = false,
+        pressesReturn: Bool = true
     ) -> [SessionInputEvent] {
         let modifierKeysyms: [UInt32] = [
             KeyboardInputHandler.keysymCapsLock,
@@ -1814,7 +1836,7 @@ public final class VNCSession {
         }
 
         let keysyms = password.map { KeyboardInputHandler.keysymForCharacter($0) }.filter { $0 != 0 }
-            + [KeyboardInputHandler.keysymReturn]
+            + (pressesReturn ? [KeyboardInputHandler.keysymReturn] : [])
         for (index, keysym) in keysyms.enumerated() {
             events.append(.key(downFlag: true, keysym: keysym))
             events.append(.key(downFlag: false, keysym: keysym))
