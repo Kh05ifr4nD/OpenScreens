@@ -433,6 +433,12 @@ public actor TransportSession {
     private let foreign: (any ForeignSessionDriver)?
     /// Turns key events into QEMU's, once QEMU has said it takes them.
     private var qemuKeyboard: QEMUKeyboard?
+    /// Adds the Shift that KDE's Desktop Sharing leaves out, when the server
+    /// is that. See ``ShiftingKeyboard``.
+    private var shiftingKeyboard: ShiftingKeyboard?
+    /// Whether the server reads and writes its clipboard text as UTF-8
+    /// rather than Latin-1, as KDE's Desktop Sharing does.
+    private var cutTextIsUTF8 = false
     /// What the security type that was negotiated encrypts the stream with.
     private var streamEncryption: VNCContentEncryption?
     /// Whether the connection was injected by the host instead of the default
@@ -1179,7 +1185,8 @@ public actor TransportSession {
             try await foreign.send([.key(downFlag: downFlag, key: key)])
             return
         }
-        if let message = qemuKeyMessages(for: .key(downFlag: downFlag, key: key)) {
+        if let message = qemuKeyMessages(for: .key(downFlag: downFlag, key: key))
+            ?? shiftedKeyMessages(for: .key(downFlag: downFlag, key: key)) {
             try await sendClientPayload(message)
             return
         }
@@ -1193,6 +1200,23 @@ public actor TransportSession {
         guard var keyboard = qemuKeyboard else { return nil }
         defer { qemuKeyboard = keyboard }
         return keyboard.messages(for: event)
+    }
+
+    /// The messages for a key event with the Shift KDE's Desktop Sharing
+    /// needs, or nil when the server is not that or the event is no key.
+    private func shiftedKeyMessages(for event: ClientInputEvent) -> Data? {
+        guard var keyboard = shiftingKeyboard else { return nil }
+        defer { shiftingKeyboard = keyboard }
+        let keys: [ShiftingKeyboard.Key]
+        switch event {
+        case .key(let downFlag, let key), .physicalKey(let downFlag, let key, _):
+            keys = keyboard.keys(down: downFlag, keysym: key)
+        case .pointer:
+            return nil
+        }
+        return keys.reduce(into: Data()) { messages, key in
+            messages.append(keyEventMessage(downFlag: key.down, keysym: key.keysym, keyCode: nil))
+        }
     }
 
     /// The key a Mac decrypts input events with: the one the authentication
@@ -1222,7 +1246,7 @@ public actor TransportSession {
         }
         var payload = Data()
         for event in events {
-            if let message = qemuKeyMessages(for: event) {
+            if let message = qemuKeyMessages(for: event) ?? shiftedKeyMessages(for: event) {
                 payload.append(message)
                 continue
             }
@@ -1446,8 +1470,14 @@ public actor TransportSession {
         } else if extendedClipboard != nil {
             try await sendExtendedClipboard(content)
         } else if let text = content.plainText {
-            try await sendClientPayload(ClientMessage.clientCutText(text).serialize())
+            try await sendClientPayload(legacyClipboardMessage(text))
         }
+    }
+
+    /// A ClientCutText for the text: in UTF-8 for a server that reads it
+    /// so, otherwise in Latin-1, as the specification has it.
+    private func legacyClipboardMessage(_ text: String) -> Data {
+        (cutTextIsUTF8 ? ClientMessage.clientCutTextUTF8(text) : .clientCutText(text)).serialize()
     }
 
     /// The text of a ServerCutText. The specification says Latin-1, but
@@ -1459,6 +1489,24 @@ public actor TransportSession {
             ?? String(data: data, encoding: .windowsCP1252)
             ?? String(data: data, encoding: .isoLatin1)
             ?? ""
+    }
+
+    /// The text of a ServerCutText from KDE's Desktop Sharing. It sends
+    /// UTF-8 but counts its length in UTF-16 units, so text with anything
+    /// but ASCII in it arrives cut short, at times in the middle of a
+    /// character. What arrived whole is kept, instead of all of it being
+    /// read as Latin-1.
+    static func utf8CutTextCutShort(_ data: Data) -> String {
+        var end = data.endIndex
+        // A character in UTF-8 is at most four bytes, so at most three are
+        // left of one that was cut.
+        while end >= data.startIndex, data.endIndex - end <= 3 {
+            if let text = String(data: data[data.startIndex..<end], encoding: .utf8) {
+                return text
+            }
+            end -= 1
+        }
+        return serverCutText(data)
     }
 
     public func sendClipboardText(_ text: String) async throws {
@@ -2318,6 +2366,16 @@ public actor TransportSession {
         let name = String(data: nameData, encoding: .utf8)
             ?? String(data: nameData, encoding: .isoLatin1)
             ?? ""
+        // KDE's Desktop Sharing types the key a keysym is on, never with
+        // Shift, and reads and writes its clipboard text as UTF-8.
+        let isKDEDesktopSharing = appleServerCapabilities == nil
+            && stateMachine.negotiatedVersion?.isApple != true
+            && ShiftingKeyboard.isKDEDesktopSharing(name: name)
+        shiftingKeyboard = isKDEDesktopSharing ? ShiftingKeyboard() : nil
+        cutTextIsUTF8 = isKDEDesktopSharing
+        if isKDEDesktopSharing {
+            log.info("KDE's Desktop Sharing: typed characters get the Shift they need, and clipboard text is UTF-8")
+        }
 
         let serverInit = ServerInit(
             framebufferWidth: width,
@@ -3253,7 +3311,7 @@ public actor TransportSession {
                 context: "ServerCutText")
         }
         let textData = try await readControlChannel(exactly: Int(length))
-        let text = Self.serverCutText(textData)
+        let text = cutTextIsUTF8 ? Self.utf8CutTextCutShort(textData) : Self.serverCutText(textData)
 
         let actions = stateMachine.handle(event: .receivedServerCutText(text))
         for action in actions { await executeActionNoThrow(action) }
@@ -3447,7 +3505,7 @@ public actor TransportSession {
         } else {
             // None of our formats or actions are accepted: legacy text only.
             if let text = content.plainText {
-                try await sendClientPayload(ClientMessage.clientCutText(text).serialize())
+                try await sendClientPayload(legacyClipboardMessage(text))
             }
             return
         }

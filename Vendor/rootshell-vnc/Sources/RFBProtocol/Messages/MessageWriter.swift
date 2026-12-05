@@ -107,7 +107,17 @@ public enum MessageWriter: Sendable {
         // servers without the clipboard extension read it: TightVNC and
         // x11vnc turn UTF-8 here into "Ã©" for "é". What Latin-1 cannot
         // carry becomes "?".
-        let textBytes = text.data(using: .isoLatin1, allowLossyConversion: true) ?? Data()
+        writeClientCutText(bytes: text.data(using: .isoLatin1, allowLossyConversion: true) ?? Data())
+    }
+
+    /// Serialize a ClientCutText message with the text in UTF-8, for a
+    /// server that reads it so: KDE's Desktop Sharing turns Latin-1 "é"
+    /// into "�".
+    public static func writeClientCutText(utf8 text: String) -> Data {
+        writeClientCutText(bytes: Data(text.utf8))
+    }
+
+    private static func writeClientCutText(bytes textBytes: Data) -> Data {
         var data = Data(count: 8 + textBytes.count)
         data[0] = 6
         data[1] = 0  // padding

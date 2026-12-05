@@ -26,6 +26,10 @@ public enum ClientMessage: Sendable, Equatable {
     /// Message type 6: The client's clipboard text has changed.
     case clientCutText(String)
 
+    /// Message type 6 with the text in UTF-8, for a server that reads it so
+    /// against the specification's Latin-1: KDE's Desktop Sharing.
+    case clientCutTextUTF8(String)
+
     /// Apple message type 9: subscribe to change-gated framebuffer updates.
     ///
     /// `intervalMilliseconds` is the server-side frame pacing interval. Apple
@@ -77,7 +81,7 @@ public enum ClientMessage: Sendable, Equatable {
         case .keyEvent:                    return 4
         case .qemuExtendedKeyEvent:        return 255
         case .pointerEvent:                return 5
-        case .clientCutText:               return 6
+        case .clientCutText, .clientCutTextUTF8: return 6
         case .appleAutoFramebufferUpdate:  return 9
         case .setDesktopSize:              return SetDesktopSizeRequest.messageType
         case .appleScrollEvent:            return AppleScrollEvent.messageType
@@ -113,6 +117,8 @@ public enum ClientMessage: Sendable, Equatable {
             return MessageWriter.writePointerEvent(buttonMask: mask, x: x, y: y)
         case .clientCutText(let text):
             return MessageWriter.writeClientCutText(text)
+        case .clientCutTextUTF8(let text):
+            return MessageWriter.writeClientCutText(utf8: text)
         case .appleAutoFramebufferUpdate(let interval, let x, let y, let width, let height):
             return MessageWriter.writeAppleAutoFramebufferUpdate(
                 intervalMilliseconds: interval,
