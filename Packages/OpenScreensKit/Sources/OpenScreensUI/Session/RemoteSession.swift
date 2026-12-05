@@ -26,6 +26,9 @@ public final class RemoteSession: Identifiable {
         /// A server presented a key or a certificate the user has to vouch
         /// for: the SSH server of a tunnel, or the computer itself.
         case awaitingHostKey(HostKeyPrompt)
+        /// A Mac someone else is using offers to share their screen or to
+        /// log the user in to a separate session.
+        case awaitingSessionChoice(SessionChoicePrompt)
         case connected
         case reconnecting(attempt: Int)
         case failed(String)
@@ -70,6 +73,12 @@ public final class RemoteSession: Identifiable {
         public var expectedFingerprint: String?
 
         public var keyHasChanged: Bool { expectedFingerprint != nil }
+    }
+
+    /// The choice a Mac puts when someone else is at its console.
+    public struct SessionChoicePrompt: Equatable {
+        /// Whoever is at the console, as the Mac names them.
+        public var consoleUserName: String?
     }
 
     public let id = UUID()
@@ -138,6 +147,7 @@ public final class RemoteSession: Identifiable {
 
     private var credentialPrompt: CredentialPrompt?
     private var hostKeyPrompt: HostKeyPrompt?
+    private var sessionChoicePrompt: SessionChoicePrompt?
     private var failureMessage: String?
     /// Set while a magic packet is on its way and the computer is given time
     /// to wake.
@@ -157,6 +167,10 @@ public final class RemoteSession: Identifiable {
     /// What the user typed when asked to sign in to the SSH server.
     @ObservationIgnored private var enteredTunnelCredentials: (username: String, password: String, remember: Bool)?
     @ObservationIgnored private var hostKeyAnswer: CheckedContinuation<Bool, Never>?
+    @ObservationIgnored private var sessionChoiceAnswer: CheckedContinuation<VNCAppleSessionChoice?, Never>?
+    /// What the user chose when they connected. The engine's own
+    /// reconnections are put the same question and get the same answer.
+    @ObservationIgnored private var chosenSession: VNCAppleSessionChoice?
     @ObservationIgnored private var lastViewSize: CGSize = .zero
     /// Whether two displays are shown beside or above each other. Follows
     /// the shape of the view, and so what size was asked for each.
@@ -265,6 +279,7 @@ public final class RemoteSession: Identifiable {
 
     public var phase: Phase {
         if let hostKeyPrompt { return .awaitingHostKey(hostKeyPrompt) }
+        if let sessionChoicePrompt { return .awaitingSessionChoice(sessionChoicePrompt) }
         if let credentialPrompt { return .awaitingCredentials(credentialPrompt) }
         if hasEnded { return .ended }
         switch engine.connectionState {
@@ -283,6 +298,9 @@ public final class RemoteSession: Identifiable {
             if engine.endedByRemoteUser {
                 // Shown as a failure so the way back in is a deliberate one,
                 // with the reason when the computer gave one.
+                if engine.remoteEndReason == VNCProtocolError.ownSessionEndedReason {
+                    return .failed(String(localized: "You logged out of \(computer.displayName), or your session there ended."))
+                }
                 return .failed(engine.remoteEndReason
                     ?? String(localized: "The session was ended from the other computer."))
             }
@@ -296,6 +314,12 @@ public final class RemoteSession: Identifiable {
     }
 
     public var isConnected: Bool { engine.connectionState.isConnected }
+
+    /// Whether the session failed because the other end ended it: someone
+    /// at the computer, or the user logging out of a separate session.
+    public var wasEndedRemotely: Bool {
+        failureMessage == nil && engine.endedByRemoteUser
+    }
 
     /// What the connection is doing right now, for the connecting overlay.
     public var progressDescription: String? {
@@ -599,6 +623,7 @@ public final class RemoteSession: Identifiable {
     private func connect(username: String?, password: String, remember: Bool) {
         connectTask?.cancel()
         failureMessage = nil
+        chosenSession = nil
         identityFailure = nil
         identityWasJustTrusted = false
         attemptEndedWhileAsking = nil
@@ -665,6 +690,8 @@ public final class RemoteSession: Identifiable {
                     self.failureMessage = identityFailure
                 } else if reason == VNCProtocolError.serverIdentityMissingReason {
                     self.failureMessage = String(localized: "\(self.computer.host) protected its connections with a certificate or key before, and is not offering to now. Someone may be intercepting the connection, or its VNC server was set up again. If you know why, forget the computer under SSH Keys in Settings and connect again.")
+                } else if reason == VNCProtocolError.sessionChoiceDeclinedReason {
+                    self.failureMessage = String(localized: "No session was chosen on \(self.computer.displayName).")
                 } else if reason.hasPrefix("TLS handshake failed") {
                     self.failureMessage = String(localized: "A protected connection to the computer could not be set up. \(reason)")
                 } else {
@@ -803,6 +830,10 @@ public final class RemoteSession: Identifiable {
             return await self.decide(
                 identity: ServerIdentity.serverKey(signature: request.signature, sha256: request.sha256),
                 subject: .serverKey, host: request.host, port: Int(request.port))
+        }
+        configuration.sessionChoiceHandler = { [weak self] request in
+            guard let self else { return nil }
+            return await self.chooseSession(request)
         }
         // A computer known by a certificate or key has to go on presenting
         // one. If what answers in its place offers a sign-in without, the
@@ -952,6 +983,36 @@ public final class RemoteSession: Identifiable {
         hostKeyAnswer = nil
     }
 
+    // MARK: - A Mac someone else is using
+
+    /// Asks the user which session to connect to, unless they already chose
+    /// for this connection.
+    func chooseSession(_ request: VNCAppleSessionChoiceRequest) async -> VNCAppleSessionChoice? {
+        if let chosenSession { return chosenSession }
+        guard !hasEnded else { return nil }
+        let prompt = SessionChoicePrompt(consoleUserName: request.consoleUserName)
+        let choice = await withTaskCancellationHandler {
+            await withCheckedContinuation { continuation in
+                sessionChoiceAnswer?.resume(returning: nil)
+                sessionChoiceAnswer = continuation
+                sessionChoicePrompt = prompt
+            }
+        } onCancel: {
+            Task { @MainActor [weak self] in
+                self?.answerSessionChoice(nil)
+            }
+        }
+        chosenSession = choice
+        return choice
+    }
+
+    /// Continues with the session the user chose, or stops with none.
+    public func answerSessionChoice(_ choice: VNCAppleSessionChoice?) {
+        sessionChoicePrompt = nil
+        sessionChoiceAnswer?.resume(returning: choice)
+        sessionChoiceAnswer = nil
+    }
+
     private func tunnelFailed(_ error: any Error) {
         guard let error = error as? SSHError else {
             pendingCredentials = nil
@@ -1022,6 +1083,7 @@ public final class RemoteSession: Identifiable {
     public func retry() {
         guard !hasEnded else { return }
         failureMessage = nil
+        chosenSession = nil
         if engine.connectionState.canConnect, connectTask == nil {
             if case .failed = engine.connectionState, pendingCredentials == nil, quickCredentials == nil {
                 engine.retryConnection()
@@ -1062,6 +1124,7 @@ public final class RemoteSession: Identifiable {
         enteredTunnelCredentials = nil
         attemptEndedWhileAsking = nil
         answerHostKey(trust: false)
+        answerSessionChoice(nil)
         connectTask?.cancel()
         statisticsTask?.cancel()
         statisticsTask = nil
@@ -2193,7 +2256,7 @@ extension RemoteSession.Phase {
     var keepsPictureInPicture: Bool {
         switch self {
         case .connected, .connecting, .reconnecting: true
-        case .idle, .awaitingCredentials, .awaitingHostKey, .failed, .ended: false
+        case .idle, .awaitingCredentials, .awaitingHostKey, .awaitingSessionChoice, .failed, .ended: false
         }
     }
 }

@@ -145,6 +145,22 @@
         }
       }
     },
+    "%@ is logged in to %@. You can share their screen, or log in as yourself in a separate session." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ is logged in to %2$@. You can share their screen, or log in as yourself in a separate session."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@已登录%2$@。你可以共享对方的屏幕，也可以在单独的会话中以你自己的身份登录。"
+          }
+        }
+      }
+    },
     "%@ is not a valid port number." : {
       "localizations" : {
         "zh-Hans" : {
@@ -975,6 +991,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "选取…"
+          }
+        }
+      }
+    },
+    "Choosing a session" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在选择会话"
           }
         }
       }
@@ -3301,6 +3327,16 @@
         }
       }
     },
+    "Log In as Yourself" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "以你自己的身份登录"
+          }
+        }
+      }
+    },
     "Look Up" : {
       "localizations" : {
         "zh-Hans" : {
@@ -3807,6 +3843,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "未提供服务器地址。"
+          }
+        }
+      }
+    },
+    "No session was chosen on %@." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未在%@上选择会话。"
           }
         }
       }
@@ -5601,6 +5647,16 @@
         }
       }
     },
+    "Session Ended" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "会话已结束"
+          }
+        }
+      }
+    },
     "Sessions" : {
       "localizations" : {
         "zh-Hans" : {
@@ -5631,6 +5687,16 @@
         }
       }
     },
+    "Share %@'s Screen" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "共享%@的屏幕"
+          }
+        }
+      }
+    },
     "Share Clipboard" : {
       "localizations" : {
         "zh-Hans" : {
@@ -5657,6 +5723,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "共享链接"
+          }
+        }
+      }
+    },
+    "Share Their Screen" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "共享对方的屏幕"
           }
         }
       }
@@ -5881,12 +5957,32 @@
         }
       }
     },
+    "Someone Is Using This Mac" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "有人正在使用这台Mac"
+          }
+        }
+      }
+    },
     "Someone else connected to this session, here or from another device." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "有人从这里或另一台设备连接到了此会话。"
+          }
+        }
+      }
+    },
+    "Someone is logged in to %@. You can share their screen, or log in as yourself in a separate session." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "有人已登录%@。你可以共享对方的屏幕，也可以在单独的会话中以你自己的身份登录。"
           }
         }
       }
@@ -8469,6 +8565,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "你当前使用的是%@。"
+          }
+        }
+      }
+    },
+    "You logged out of %@, or your session there ended." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你已在%@上退出登录，或你在那里的会话已结束。"
           }
         }
       }

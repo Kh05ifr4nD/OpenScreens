@@ -29,6 +29,7 @@ import SwiftUI
 ///     OPENSCREENS_STATISTICS=1                        show the statistics overlay
 ///     OPENSCREENS_SECTION=favorites|recents|nearby|tailscale   open the library there
 ///     OPENSCREENS_TRUST_HOST_KEY=1                    accept the SSH server's key when asked
+///     OPENSCREENS_SESSION_CHOICE=own|console|none     answer a Mac someone else is using (console unless set)
 ///     OPENSCREENS_SSH_PASSWORD=secret                 answer the SSH sign-in when asked
 ///     OPENSCREENS_KEYS="t=text|tap=cmd+c|…"           run a key script (see below)
 ///     OPENSCREENS_TYPE="text"                         type this once connected
@@ -191,6 +192,15 @@ enum DebugAutomation {
                 case .awaitingHostKey(let prompt):
                     prompts.append("hostKey \(prompt.keyType) changed=\(prompt.keyHasChanged)")
                     session.answerHostKey(trust: environment["OPENSCREENS_TRUST_HOST_KEY"] == "1")
+                    continue
+                case .awaitingSessionChoice(let prompt):
+                    let answer = environment["OPENSCREENS_SESSION_CHOICE"] ?? "console"
+                    prompts.append("sessionChoice console=\(prompt.consoleUserName ?? "-") answer=\(answer)")
+                    switch answer {
+                    case "own": session.answerSessionChoice(.ownSession)
+                    case "console": session.answerSessionChoice(.console)
+                    default: session.answerSessionChoice(nil)
+                    }
                     continue
                 case .awaitingCredentials(let prompt) where prompt.purpose == .secureTunnel:
                     prompts.append("tunnelSignIn user=\(prompt.username) message=\(prompt.message ?? "-")")
