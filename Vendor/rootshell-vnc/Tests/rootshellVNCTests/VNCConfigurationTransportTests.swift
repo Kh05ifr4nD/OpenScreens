@@ -769,6 +769,140 @@ final class VNCConfigurationTransportTests: XCTestCase {
         session.disconnect()
     }
 
+    /// Connects to a scripted Mac whose screen the visual check has looked
+    /// at three times without finding a lock screen.
+    @MainActor
+    private func sessionPastTheFirstLook(
+        name: String,
+        analysis: LockedLoginVisionAnalysis
+    ) async throws -> (VNCSession, SuccessfulRFBConnection) {
+        let connection = SuccessfulRFBConnection(name: name)
+        var configuration = VNCConfiguration(
+            videoQualityMode: .standard,
+            promptForLoginPasswordAtLoginWindow: true,
+            reconnectionPolicy: VNCReconnectionPolicy(
+                isEnabled: false,
+                maximumAttempts: 0))
+        configuration.transportProvider = { _, _ in connection }
+        let session = VNCSession(configuration: configuration)
+        session.appleLoginVisionAnalysisOverrideForTesting = {
+            analysis.analyze()
+        }
+        try await session.connect(credentials: VNCCredentials(
+            host: "apple.test",
+            port: 5900,
+            password: "secret"))
+        let connected = await waitUntil {
+            session.connectionState.isConnected
+        }
+        XCTAssertTrue(connected)
+        await connection.enqueueServerBytes(
+            Self.appleDisplayInfoFramebufferUpdate([
+                AppleDisplayInfo(
+                    displayIndex: 1,
+                    originX: 0,
+                    originY: 0,
+                    width: 1024,
+                    height: 768,
+                    flags: 0),
+            ]))
+        session.considerAppleLoginVisionImageForTesting(Self.visionTestImage())
+        let exhausted = await waitUntil(timeout: .seconds(3)) {
+            analysis.count == 3
+        }
+        XCTAssertTrue(exhausted)
+        XCTAssertFalse(session.loginPasswordPromptPending)
+        return (session, connection)
+    }
+
+    /// A screen saver shows no lock screen until something wakes it, and the
+    /// first look may be over by then: the click that wakes it earns one
+    /// more.
+    @MainActor
+    func testAClickAfterTheFirstLookLooksForTheLockScreenAgain() async throws {
+        let analysis = LockedLoginVisionAnalysis()
+        let (session, _) = try await sessionPastTheFirstLook(
+            name: "apple-vision-wake", analysis: analysis)
+
+        analysis.setDetected(true)
+        session.sendPointerEvent(buttonMask: 1, x: 512, y: 384)
+        session.sendPointerEvent(buttonMask: 0, x: 512, y: 384)
+        let prompted = await waitUntil(timeout: .seconds(3)) {
+            session.loginPasswordPromptPending
+        }
+        XCTAssertTrue(prompted)
+        XCTAssertEqual(analysis.count, 4)
+        session.disconnect()
+    }
+
+    /// The look that input earns comes once a connection.
+    @MainActor
+    func testOnlyTheFirstInputLooksAgain() async throws {
+        let analysis = LockedLoginVisionAnalysis()
+        let (session, _) = try await sessionPastTheFirstLook(
+            name: "apple-vision-wake-once", analysis: analysis)
+
+        session.sendPointerEvent(buttonMask: 1, x: 512, y: 384)
+        session.sendPointerEvent(buttonMask: 0, x: 512, y: 384)
+        let lookedAgain = await waitUntil(timeout: .seconds(4)) {
+            analysis.count == 6
+        }
+        XCTAssertTrue(lookedAgain)
+
+        analysis.setDetected(true)
+        session.sendPointerEvent(buttonMask: 1, x: 512, y: 384)
+        session.sendPointerEvent(buttonMask: 0, x: 512, y: 384)
+        try? await Task.sleep(for: .milliseconds(1_200))
+        XCTAssertEqual(analysis.count, 6)
+        XCTAssertFalse(session.loginPasswordPromptPending)
+        session.disconnect()
+    }
+
+    /// Moving the pointer doesn't wake a Mac from a viewer, so it doesn't
+    /// spend the look a click or a key press would earn.
+    @MainActor
+    func testMovingThePointerDoesNotLookAgain() async throws {
+        let analysis = LockedLoginVisionAnalysis()
+        let (session, _) = try await sessionPastTheFirstLook(
+            name: "apple-vision-move", analysis: analysis)
+
+        session.sendPointerEvent(buttonMask: 0, x: 500, y: 380)
+        session.sendPointerEvent(buttonMask: 0, x: 520, y: 390)
+        try? await Task.sleep(for: .milliseconds(1_200))
+        XCTAssertEqual(analysis.count, 3)
+
+        analysis.setDetected(true)
+        session.sendKeyEvent(downFlag: true, key: 0xFFE1)
+        session.sendKeyEvent(downFlag: false, key: 0xFFE1)
+        let prompted = await waitUntil(timeout: .seconds(3)) {
+            session.loginPasswordPromptPending
+        }
+        XCTAssertTrue(prompted)
+        session.disconnect()
+    }
+
+    /// Someone who wakes the lock screen and starts typing their password
+    /// isn't interrupted with an offer to type it.
+    @MainActor
+    func testKeysTypedAfterTheWakingInputAreLeftAlone() async throws {
+        let analysis = LockedLoginVisionAnalysis()
+        let (session, _) = try await sessionPastTheFirstLook(
+            name: "apple-vision-wake-typing", analysis: analysis)
+
+        analysis.setDetected(true)
+        session.sendKeyEvent(downFlag: true, key: 0x20)
+        session.sendKeyEvent(downFlag: false, key: 0x20)
+        session.sendKeyEvent(downFlag: true, key: 0x61)
+        session.sendKeyEvent(downFlag: false, key: 0x61)
+        let lookedAgain = await waitUntil(timeout: .seconds(3)) {
+            analysis.count == 4
+        }
+        XCTAssertTrue(lookedAgain)
+        try? await Task.sleep(for: .milliseconds(100))
+        XCTAssertFalse(session.loginPasswordPromptPending)
+        session.disconnect()
+    }
+
     @MainActor
     func testVisionPromptsAgainAfterExplicitDisconnectAndReconnect() async throws {
         let recorder = SuccessfulProviderRecorder()

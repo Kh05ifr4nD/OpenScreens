@@ -201,6 +201,18 @@ private enum StandardFramebufferFrame: @unchecked Sendable {
     case image(CGImage)
 }
 
+/// The one more look at the screen that a click or a key press earns: a
+/// screen saver or a sleeping display shows no lock screen until something
+/// wakes it, and the first look may be over by then.
+private enum AppleLoginVisionInputRecheck {
+    /// Input hasn't asked for it yet.
+    case available
+    /// Input came before the first look was over; look again once it is.
+    case requested
+    /// Spent, for this connection.
+    case used
+}
+
 private struct AppleLoginVisionOutcome: Sendable {
     let analysis: AppleLoginTextAnalysis?
     let errorDescription: String?
@@ -1125,6 +1137,10 @@ public final class VNCSession {
     private var appleLoginVisionPromptOffered = false
     @ObservationIgnored
     private var appleLoginVisionHighPerformanceGeneration: UInt64?
+    @ObservationIgnored
+    private var appleLoginVisionInputRecheck = AppleLoginVisionInputRecheck.available
+    @ObservationIgnored
+    private var appleLoginVisionKeysTypedSinceRecheck = false
     @ObservationIgnored
     var appleLoginVisionAnalysisOverrideForTesting:
         (@Sendable () throws -> AppleLoginTextAnalysis)?
@@ -3414,6 +3430,8 @@ public final class VNCSession {
         appleLoginVisionDetected = false
         appleLoginVisionPromptOffered = false
         appleLoginVisionHighPerformanceGeneration = nil
+        appleLoginVisionInputRecheck = .available
+        appleLoginVisionKeysTypedSinceRecheck = false
         appleServerProtocolObserved = false
         cancelScheduledLoginPasswordSend()
         cancelLoginPasswordSendWatchdog()
@@ -3916,6 +3934,64 @@ public final class VNCSession {
         logger.debug("Restarting Apple login Vision after \(reason)")
     }
 
+    /// A Mac asleep or showing its screen saver shows no lock screen until a
+    /// click or a key press wakes it, and the first look at the screen may
+    /// be over by then. So the first click or key press earns one more look,
+    /// after the first one. The pointer moving doesn't wake a Mac from a
+    /// viewer, and would only spend the look. Keys pressed after that are
+    /// someone typing at the lock screen themselves, who is left to it.
+    private func noteInputForAppleLoginVision(_ event: SessionInputEvent) {
+        let mayWake: Bool
+        switch event {
+        case .key(true, _), .physicalKey(true, _, _):
+            // Not the input that asked for the look; one after it.
+            if appleLoginVisionInputRecheck != .available {
+                appleLoginVisionKeysTypedSinceRecheck = true
+            }
+            mayWake = true
+        case .pointer(let buttonMask, _, _):
+            mayWake = buttonMask != 0
+        default:
+            mayWake = false
+        }
+        guard mayWake,
+              appleLoginVisionInputRecheck == .available,
+              configuration.promptForLoginPasswordAtLoginWindow,
+              canSendLoginPassword,
+              !appleLoginPromptTracker.isLoginActive,
+              !appleLoginVisionDetected,
+              !appleLoginVisionPromptOffered else { return }
+        if appleLoginVisionAttemptCount < Self.appleLoginVisionMaximumAttempts
+            || appleLoginVisionTask != nil {
+            appleLoginVisionInputRecheck = .requested
+        } else {
+            startAppleLoginVisionRecheckAfterInput()
+        }
+    }
+
+    /// The first look found no lock screen.
+    private func appleLoginVisionDidGiveUp() {
+        guard appleLoginVisionInputRecheck == .requested else { return }
+        startAppleLoginVisionRecheckAfterInput()
+    }
+
+    /// Look again at the newest picture of the screen, a moment from now so
+    /// that a lock screen woken by the input has appeared. The picture is
+    /// kept: a lock screen that has settled may not send another.
+    private func startAppleLoginVisionRecheckAfterInput() {
+        appleLoginVisionInputRecheck = .used
+        appleLoginVisionRetryTask?.cancel()
+        appleLoginVisionRetryTask = nil
+        appleLoginVisionStabilityTask?.cancel()
+        appleLoginVisionStabilityTask = nil
+        appleLoginVisionAttemptCount = 0
+        appleLoginVisionLastAttemptNanos = DispatchTime.now().uptimeNanoseconds
+        appleLoginVisionGeneration &+= 1
+        logger.debug(
+            "Looking for a lock screen again after input that may have woken it")
+        scheduleAppleLoginVisionRetry(generation: appleLoginVisionGeneration)
+    }
+
     private func startAppleLoginVision(
         _ frame: AppleLoginVisionFrame,
         source: String
@@ -3991,6 +4067,8 @@ public final class VNCSession {
                         + errorText)
                 if attempt < Self.appleLoginVisionMaximumAttempts {
                     self.scheduleAppleLoginVisionRetry(generation: generation)
+                } else {
+                    self.appleLoginVisionDidGiveUp()
                 }
                 return
             }
@@ -4011,6 +4089,11 @@ public final class VNCSession {
                             + "re-prompting")
                     self.ensurePendingLoginPasswordProgress(
                         reason: "lock screen detected")
+                } else if self.appleLoginVisionKeysTypedSinceRecheck {
+                    // Someone is already typing at it.
+                    self.logger.debug(
+                        "Apple lock screen detected after keys were typed "
+                            + "there; not offering the password")
                 } else {
                     self.offerLoginPasswordPrompt(
                         source: "lock screen detected from full-frame Vision")
@@ -4019,6 +4102,7 @@ public final class VNCSession {
                 self.logger.debug(
                     "Apple login Vision exhausted initial full-frame attempts "
                         + "without a high-confidence lock-screen match")
+                self.appleLoginVisionDidGiveUp()
             } else {
                 self.scheduleAppleLoginVisionRetry(generation: generation)
             }
@@ -4487,6 +4571,7 @@ public final class VNCSession {
         guard connectionState.isConnected,
               let transport = transportSession else { return }
 
+        noteInputForAppleLoginVision(event)
         inputQueue.enqueue(event)
         startInputPumpIfNeeded(transport: transport)
     }

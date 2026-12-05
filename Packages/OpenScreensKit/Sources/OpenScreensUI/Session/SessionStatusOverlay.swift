@@ -2,7 +2,8 @@ import OpenScreensCore
 import SwiftUI
 
 /// What is shown over the remote screen while a session is not connected:
-/// progress, a credential form, or what went wrong.
+/// progress, a credential form, or what went wrong. Connected to a Mac at
+/// its login window, an offer to log in.
 struct SessionStatusOverlay: View {
     let session: RemoteSession
     let onClose: () -> Void
@@ -61,13 +62,22 @@ struct SessionStatusOverlay: View {
                         onRetry: { session.retry() },
                         onClose: onClose)
                 }
-            case .connected, .ended:
+            case .connected:
+                if session.offersLoginWindowPassword {
+                    LoginWindowCard(computer: session.computer) {
+                        session.logInAtLoginWindow()
+                    } onDecline: {
+                        session.declineLoginWindowPassword()
+                    }
+                }
+            case .ended:
                 EmptyView()
             }
         }
         .frame(maxWidth: 380)
         .padding(24)
         .transition(.scale(scale: 0.96).combined(with: .opacity))
+        .animation(.smooth(duration: 0.28), value: session.offersLoginWindowPassword)
     }
 }
 
@@ -239,6 +249,52 @@ struct SessionChoiceCard: View {
             return String(localized: "\(name) is logged in to \(computer.displayName). You can share their screen, or log in as yourself in a separate session.")
         }
         return String(localized: "Someone is logged in to \(computer.displayName). You can share their screen, or log in as yourself in a separate session.")
+    }
+}
+
+/// Offers to log in to a Mac that is asking for a password, at its login
+/// window or its lock screen: the saved password typed, then Return.
+///
+/// The session goes on underneath, so it has no keyboard shortcuts: Return
+/// and Escape are the remote Mac's, and typing or clicking there puts the
+/// offer away.
+struct LoginWindowCard: View {
+    let computer: Computer
+    let onLogIn: () -> Void
+    let onDecline: () -> Void
+
+    var body: some View {
+        VStack(spacing: 16) {
+            HStack(alignment: .top, spacing: 14) {
+                Image(systemName: "lock")
+                    .font(.system(size: 26, weight: .light))
+                    .foregroundStyle(.tint)
+                    .frame(width: 32)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Log In to \(computer.displayName)?")
+                        .font(.headline)
+                    Text("It's asking for a password. OpenScreens can type the one you signed in with and press Return.")
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            HStack(spacing: 10) {
+                Button(action: onDecline) {
+                    Text("Not Now").frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.glass)
+                Button(action: onLogIn) {
+                    Text("Log In").frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.glassProminent)
+            }
+            .controlSize(.large)
+        }
+        .padding(22)
+        .frame(maxWidth: .infinity)
+        .glassPanel()
     }
 }
 

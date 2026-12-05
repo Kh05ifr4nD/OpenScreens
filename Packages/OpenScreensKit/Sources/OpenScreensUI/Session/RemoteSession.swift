@@ -176,6 +176,9 @@ public final class RemoteSession: Identifiable {
     /// Who the Mac is asking to share the console the user chose, while it
     /// waits for their answer: their name, or nothing when the Mac gave none.
     private var consoleUserBeingAsked: String?
+    /// Whether the connection signed in with an account, whose password is
+    /// what a Mac's login window takes. A VNC password is not.
+    private var signedInWithAccount = false
     @ObservationIgnored private var lastViewSize: CGSize = .zero
     /// Whether two displays are shown beside or above each other. Follows
     /// the shape of the view, and so what size was asked for each.
@@ -216,6 +219,9 @@ public final class RemoteSession: Identifiable {
     @ObservationIgnored private var lastStatisticsSample: (pictures: [[UInt32: UInt64]], shown: UInt64, date: Date)?
     @ObservationIgnored private lazy var pointerHandler = TouchInputHandler(
         sendPointerEvent: { [weak self] mask, x, y in
+            if mask != 0 {
+                self?.declineLoginWindowPassword()
+            }
             self?.engine.sendPointerEvent(buttonMask: mask, x: x, y: y)
         },
         sendScrollEvent: { [weak self] event in
@@ -640,6 +646,7 @@ public final class RemoteSession: Identifiable {
         failureMessage = nil
         chosenSession = nil
         consoleUserBeingAsked = nil
+        signedInWithAccount = !(username ?? "").isEmpty
         identityFailure = nil
         identityWasJustTrusted = false
         attemptEndedWhileAsking = nil
@@ -1526,6 +1533,11 @@ public final class RemoteSession: Identifiable {
     /// - Parameter point: Position in the picture, in remote pixels.
     public func pointer(buttons: PointerButtons, at point: CGPoint) {
         guard canSendInput else { return }
+        if !buttons.isEmpty {
+            // Clicking on the screen, the user is doing whatever is there
+            // themselves: an offer to log in for them is not wanted.
+            declineLoginWindowPassword()
+        }
         if !buttons.isEmpty, pointerButtonsDown.isEmpty {
             emit(keyboard.pointerButtonWillPress())
         }
@@ -1801,6 +1813,11 @@ public final class RemoteSession: Identifiable {
     }
 
     private func emit(_ transitions: [KeyTransition]) {
+        if transitions.contains(where: \.isDown) {
+            // Typing a password themselves, or anything else, the user has
+            // no use for an offer to log in for them.
+            declineLoginWindowPassword()
+        }
         for transition in transitions {
             if let keyCode = transition.keyCode {
                 engine.sendKeyEvent(
@@ -1962,6 +1979,36 @@ public final class RemoteSession: Identifiable {
     public func typePassword() {
         guard canTypePassword else { return }
         engine.typeSavedPassword()
+    }
+
+    // MARK: - The login window
+
+    /// Whether to offer to log in to the Mac for the user: it is waiting at
+    /// its login window or its lock screen, its settings allow the offer,
+    /// the password the user signed in with is an account's, and the screen
+    /// is their own. Sharing someone else's, it is that person's password
+    /// the Mac asks for.
+    public var offersLoginWindowPassword: Bool {
+        settings.offerPasswordAtLoginWindow
+            && signedInWithAccount
+            && chosenSession != .console
+            && canTypePassword
+            && engine.loginPasswordPromptPending
+    }
+
+    /// Types the saved password at the login window and presses Return.
+    /// The engine clicks the middle of the screen first and empties the
+    /// password field, and waits for a display that is still changing size.
+    public func logInAtLoginWindow() {
+        guard offersLoginWindowPassword, engine.consumeLoginPasswordPromptRequest() else { return }
+        engine.sendLoginPassword()
+    }
+
+    /// Puts the offer away. A login window the Mac goes to later is offered
+    /// again; a lock screen, on the next connection.
+    public func declineLoginWindowPassword() {
+        guard engine.loginPasswordPromptPending else { return }
+        engine.consumeLoginPasswordPromptRequest()
     }
 
     public var supportsCurtain: Bool { engine.supportsCurtainMode }

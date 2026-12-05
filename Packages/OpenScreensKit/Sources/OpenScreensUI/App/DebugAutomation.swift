@@ -30,6 +30,10 @@ import SwiftUI
 ///     OPENSCREENS_SECTION=favorites|recents|nearby|tailscale   open the library there
 ///     OPENSCREENS_TRUST_HOST_KEY=1                    accept the SSH server's key when asked
 ///     OPENSCREENS_SESSION_CHOICE=own|console|none     answer a Mac someone else is using (console unless set)
+///     OPENSCREENS_CONNECT_WAIT=40                     seconds to wait for the connection to settle
+///     OPENSCREENS_WAKE_AFTER=5                        click the middle of the screen this long after connecting
+///     OPENSCREENS_LOGIN_WINDOW=login|decline          answer the offer to log in at a Mac's login window
+///     OPENSCREENS_LOGIN_WINDOW_WAIT=15                seconds to wait for that offer
 ///     OPENSCREENS_SSH_PASSWORD=secret                 answer the SSH sign-in when asked
 ///     OPENSCREENS_KEYS="t=text|tap=cmd+c|…"           run a key script (see below)
 ///     OPENSCREENS_TYPE="text"                         type this once connected
@@ -184,8 +188,10 @@ enum DebugAutomation {
         Task {
             // Wait for the connection to settle one way or the other,
             // answering what a person would be asked on the way.
-            let deadline = Date.now.addingTimeInterval(40)
+            let wait = Double(environment["OPENSCREENS_CONNECT_WAIT"] ?? "") ?? 40
+            let deadline = Date.now.addingTimeInterval(wait)
             var prompts: [String] = []
+            var progress: String?
             while Date.now < deadline {
                 switch session.phase {
                 case .connected, .failed, .ended: break
@@ -211,12 +217,48 @@ enum DebugAutomation {
                     // Nobody is here to sign in to screen sharing.
                     prompts.append("signIn user=\(prompt.username) message=\(prompt.message ?? "-")")
                 default:
+                    if session.progressDescription != progress {
+                        progress = session.progressDescription
+                        print("automation: progress \(progress ?? "-")")
+                    }
                     try? await Task.sleep(for: .milliseconds(200))
                     continue
                 }
                 break
             }
             print("automation: prompts \(prompts)")
+            if session.phase == .connected,
+               let after = environment["OPENSCREENS_WAKE_AFTER"].flatMap(Double.init) {
+                // To wake a screen saver or a sleeping display, which the
+                // pointer moving doesn't.
+                try? await Task.sleep(for: .seconds(after))
+                let middle = CGPoint(
+                    x: Double(session.engine.framebufferWidth) / 2,
+                    y: Double(session.engine.framebufferHeight) / 2)
+                if session.offersLoginWindowPassword {
+                    // Awake already, and a person would answer the offer.
+                    print("automation: not clicking; the login window offer is up")
+                } else {
+                    print("automation: clicking at \(middle) to wake the screen")
+                    session.click(.left, at: middle)
+                }
+            }
+            if session.phase == .connected, let answer = environment["OPENSCREENS_LOGIN_WINDOW"] {
+                let wait = Double(environment["OPENSCREENS_LOGIN_WINDOW_WAIT"] ?? "") ?? 15
+                let offerDeadline = Date.now.addingTimeInterval(wait)
+                while !session.offersLoginWindowPassword, Date.now < offerDeadline {
+                    try? await Task.sleep(for: .milliseconds(200))
+                }
+                let offered = session.offersLoginWindowPassword
+                print("automation: login window offer=\(offered) answer=\(answer)")
+                if offered {
+                    if answer == "login" {
+                        session.logInAtLoginWindow()
+                    } else {
+                        session.declineLoginWindowPassword()
+                    }
+                }
+            }
             if session.phase == .connected {
                 session.setStatisticsActive(true)
                 let wait = Double(environment["OPENSCREENS_TYPE_AFTER"] ?? "") ?? 1
@@ -646,6 +688,7 @@ enum DebugAutomation {
     private static func writeReport(for session: RemoteSession, prefix: String) {
         var report: [String: Any] = [
             "phase": String(describing: session.phase),
+            "loginWindowOffer": session.offersLoginWindowPassword,
             "requestedQuality": session.requestedQuality.rawValue,
             "activeQuality": session.activeQuality.rawValue,
             "isHighPerformance": session.engine.isHighPerformanceMode,
