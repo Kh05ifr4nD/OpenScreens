@@ -2331,12 +2331,15 @@ public actor TransportSession {
         log.info("ServerInit: \(width)x\(height) '\(name)'")
 
         if requestAppleMediaStream {
-            if stateMachine.selectedSecurityType == .vncAuthentication {
-                try await selectPasswordOnlyAppleSession()
+            // Keyed sign-ins get the exchange too when someone else holds
+            // the console, which ServerInit's flags announce.
+            if stateMachine.selectedSecurityType == .vncAuthentication
+                || appleServerCapabilities?.announcesSessionSelection == true {
+                try await selectAppleSession()
             }
         } else if let appleServerCapabilities {
             if appleServerCapabilities.announcesSessionSelection {
-                try await selectPasswordOnlyAppleSession()
+                try await selectAppleSession()
             }
             // Without viewer info the server never sends pasteboard notices.
             if appleServerCapabilities.supportsServerCommand(
@@ -2360,12 +2363,13 @@ public actor TransportSession {
         continuation?.yield(.serverInit(serverInit))
     }
 
-    /// ClientInit mode `0xc1` adds a session-selection
-    /// exchange when authentication type 2 supplied no Apple session key.
-    /// Standard sessions run it only when ServerInit flags announce it.
-    /// The server advertises the allowed session actions and its machine name,
-    /// then expects a 74-byte selection command before SetEncodings/media setup.
-    private func selectPasswordOnlyAppleSession() async throws {
+    /// ClientInit mode `0xc1` adds a session-selection exchange when
+    /// authentication type 2 supplied no Apple session key, and ServerInit's
+    /// flags announce one whenever someone else holds the console. The
+    /// server advertises the allowed session actions and its machine name,
+    /// then expects a 74-byte selection command before
+    /// SetEncodings/media setup.
+    private func selectAppleSession() async throws {
         let lengthData = try await readControlChannel(exactly: 2)
         let payloadLength = Int(lengthData[lengthData.startIndex]) << 8
             | Int(lengthData[lengthData.startIndex + 1])

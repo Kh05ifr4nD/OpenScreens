@@ -148,7 +148,9 @@ final class TransportSessionScriptedTests: XCTestCase {
         let verified = try XCTUnwrap(srp.verify(a: proof.mpi(), m1: proof.opaque()))
         var reply = TestSRPServer.confirmationMessage(m2: verified.m2)
         reply.append(contentsOf: [0, 0, 0, 0])
-        reply.append(Self.appleServerInitMessage(width: 1280, height: 800, name: "wayshare"))
+        // 0x52, as a Mac nobody else is using sends: no session question.
+        reply.append(Self.appleServerInitMessage(
+            width: 1280, height: 800, name: "wayshare", flags: 0x52))
         try fixture.sendServerBytes(reply)
         try await connectTask.value
 
@@ -849,6 +851,50 @@ final class TransportSessionScriptedTests: XCTestCase {
         expected.append(ClientMessage.setPixelFormat(.bgra8888).serialize())
         let handshakeBytes = ProtocolVersion.apple.wireBytes().count + 1
         let sent = await connection.sentBytes()
+        XCTAssertEqual(
+            Data(sent.dropFirst(handshakeBytes).prefix(expected.count)),
+            expected)
+        await session.disconnect()
+    }
+
+    /// A Mac whose console belongs to another user asks a High Performance
+    /// viewer that did not sign in with a VNC password which session it
+    /// wants too. Unanswered, the question is read as a framebuffer update
+    /// and the stream desynchronizes.
+    func testAppleHighPerformanceRunsSessionSelectionWhenServerAnnouncesIt() async throws {
+        var serverBytes = ProtocolVersion.apple.wireBytes()
+        serverBytes.append(contentsOf: [1, SecurityType.none.rawValue])
+        serverBytes.append(contentsOf: [0, 0, 0, 0])
+        serverBytes.append(Self.appleServerInitMessage(
+            width: 1920,
+            height: 1080,
+            name: "Shared Mac",
+            flags: 0x56))
+        serverBytes.append(Self.appleSessionActionAdvertisement(
+            allowedActions: 0x0000_0007,
+            machineName: "Agent"))
+        serverBytes.append(contentsOf: [
+            0x00, 0x50, // 80-byte result
+            0x00, 0x01, // protocol version
+            0x00, 0x00, // success
+        ])
+        serverBytes.append(Data(repeating: 0, count: 76))
+
+        let fixture = try LoopbackRFBFixture(serverBytes: serverBytes)
+        defer { fixture.close() }
+        let session = TransportSession(
+            host: "127.0.0.1",
+            port: fixture.port,
+            password: "",
+            preferredEncodings: [.appleH264, .mediaStreamOffer, .raw])
+        try await session.connect()
+
+        var expected = Data([0xc1])
+        expected.append(Self.appleConsoleSessionSelectionMessage())
+        expected.append(ClientMessage.setPixelFormat(.bgra8888).serialize())
+        let handshakeBytes = ProtocolVersion.apple.wireBytes().count + 1
+        let captured = await fixture.waitForClientBytes(atLeast: handshakeBytes + expected.count)
+        let sent = try XCTUnwrap(captured)
         XCTAssertEqual(
             Data(sent.dropFirst(handshakeBytes).prefix(expected.count)),
             expected)
