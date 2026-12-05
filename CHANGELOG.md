@@ -3,6 +3,43 @@
 Notable changes to OpenScreens. Versions follow
 [Semantic Versioning](https://semver.org).
 
+## 1.6.3
+
+- **Type Password types the password, and only that.** It used to click
+  the middle of the remote screen, select what the field there held and
+  delete it, type the password and press Return: the way into a Mac's login
+  window, whose password field is there. Anywhere else the click could land
+  on another field or behind a dialog, so the password went somewhere else
+  or nowhere, and in a document Select All and Delete took the text with
+  them. In High Performance with the desktop sized to fit, it also waited
+  for a login window, and outside one never typed at all. Now it types the
+  password's keys where the cursor is, straight away, and leaves Return to
+  you. Tried against every server in the lab that has a password, typing
+  into a terminal that takes every key as it comes: the password arrived,
+  and nothing else. Reported by djholt in #24.
+- **A Mac someone else is using.** From zlangbert, who reported it in #25
+  and fixed it in #26: signing in with your own account to a Mac where
+  another account is logged in failed in High Performance every time, with
+  a protocol error. Such a Mac asks the
+  viewer which session it wants, and OpenScreens now answers, putting the
+  question to you as Apple's Screen Sharing does: share their screen, or
+  log in as yourself in a session of your own beside theirs, which goes on
+  undisturbed. The answer holds for the connection's own reconnects. Logging
+  out of a session of your own ends the connection as Session Ended instead
+  of logging you straight back in. Its author tried it from an iPad against
+  a Mac Studio with another account at the console.
+- **Screen previews stay inside their cards.** From josepilar's #23: a
+  saved screen preview of a different shape from its card, an ultrawide
+  display's or one held upright, made the card wider or taller than its
+  column and pushed it over its neighbours. The preview is now cropped to
+  the card, which keeps its size.
+- **Night Shift after a High Performance session sized to fit.** For that
+  session macOS takes the Mac's own display offline, and when it comes back
+  Night Shift is not applied to it again: seen in the logs of the test Mac,
+  and reported as a lost tint by FLX-MH in #9. The read-me's known limits
+  say so, with the way round it: Remote Display keeps the Mac's display, and
+  its Night Shift and sound with it.
+
 ## 1.6.2
 
 - **Windows as you want it, PC by PC.** A Windows PC's settings have a

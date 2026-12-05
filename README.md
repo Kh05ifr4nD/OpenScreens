@@ -375,7 +375,8 @@ to the same Macs. What OpenScreens adds:
   you touch the remote screen. A keyboard slides the picture up instead of
   shrinking it.
 - Shortcuts in one tap — Mission Control, Spotlight, Control-Alt-Delete — and
-  your own. Type Text sends a whole paragraph as keystrokes.
+  your own. Type Text sends a whole paragraph as keystrokes, and Type
+  Password types the saved password where the cursor is.
 
 **Getting there**
 
@@ -404,6 +405,9 @@ to the same Macs. What OpenScreens adds:
 
 - Shared clipboard. Curtain mode, which blanks the remote Mac's own screen
   while you work. Observe only. Lock the remote Mac when you disconnect.
+- **A Mac someone else is using** asks, as Apple's Screen Sharing does,
+  whether to share their screen or log you in to a session of your own
+  beside theirs, which goes on undisturbed (in High Performance).
 - **Drag and drop with a Mac.** Drop files on the picture and they are
   copied into whatever they land on there, a folder or the desktop. Drag
   files on the Mac to the top of the picture to copy them back. Or choose
@@ -617,12 +621,16 @@ is measured.
 
 ## Known limits
 
-- Choosing between the Mac's login window and a user's own session is not
-  supported; a connection is always to the session the Mac offers.
-- In High Performance with the desktop sized to fit, the Mac sends its
-  sound to the device and its own speakers are silent until the session
-  ends, even with the Mac's sound turned off in OpenScreens: macOS does that,
-  not the app. With Remote Display, the Mac keeps its sound.
+- A Mac someone else is logged in to offers a session of your own beside
+  theirs only in High Performance. In Standard and Full Quality it shares
+  their screen.
+- In High Performance with the desktop sized to fit, macOS takes the Mac's
+  own display offline for the session. Its speakers are silent until the
+  session ends, even with the Mac's sound turned off in OpenScreens, and
+  with Night Shift on, the display can come back without its tint until
+  Night Shift is turned off and on again. macOS does that, not the app.
+  With Remote Display, the Mac keeps its display, its sound and its Night
+  Shift.
 - Emoji and other characters outside Unicode's basic plane cannot be typed
   into a Mac as keystrokes. Paste them instead.
 - An SSH server that only offers an RSA host key, or only
