@@ -463,6 +463,7 @@ public actor TransportSession {
     private let appleMediaTilesPerFrameOverride: UInt64?
     private let certificateValidationHandler: VNCCertificateValidationHandler?
     private let serverKeyValidationHandler: VNCServerKeyValidationHandler?
+    private let sessionChoiceHandler: VNCAppleSessionChoiceHandler?
     private let requiresServerIdentity: Bool
     /// Environment-backed diagnostics and experiment switches are launch-time
     /// configuration. Materializing ProcessInfo.environment copies and bridges
@@ -517,6 +518,9 @@ public actor TransportSession {
     private var handshakeComplete = false
     private var isDisconnecting = false
     private var terminalDisconnectHandled = false
+    /// Whether this connection logged in to a separate session, which the
+    /// Mac closes without a word when that session logs out.
+    private var joinedOwnSession = false
     private var framebufferRequestSentNanos: UInt64 = 0
 
     /// Cumulative standard-path framebuffer traffic (headers + payloads) and
@@ -968,6 +972,7 @@ public actor TransportSession {
         securityPolicy: VNCSecurityPolicy = .automatic,
         certificateValidationHandler: VNCCertificateValidationHandler? = nil,
         serverKeyValidationHandler: VNCServerKeyValidationHandler? = nil,
+        sessionChoiceHandler: VNCAppleSessionChoiceHandler? = nil,
         requiresServerIdentity: Bool = false,
         foreign: (any ForeignSessionDriver)? = nil
     ) {
@@ -1033,6 +1038,7 @@ public actor TransportSession {
         self.username = username
         self.certificateValidationHandler = certificateValidationHandler
         self.serverKeyValidationHandler = serverKeyValidationHandler
+        self.sessionChoiceHandler = sessionChoiceHandler
         self.requiresServerIdentity = requiresServerIdentity
         self.requestedDisplayCount = min(2, max(1, displayCount))
         self.virtualDisplayName = virtualDisplayName
@@ -1075,6 +1081,7 @@ public actor TransportSession {
         isDisconnecting = false
         terminalDisconnectHandled = false
         handshakeComplete = false
+        joinedOwnSession = false
         framebufferBytesReceived = 0
         framebufferUpdateCount = 0
         framebufferRectCount = 0
@@ -2366,8 +2373,8 @@ public actor TransportSession {
     /// ClientInit mode `0xc1` adds a session-selection exchange when
     /// authentication type 2 supplied no Apple session key, and ServerInit's
     /// flags announce one whenever someone else holds the console. The
-    /// server advertises the allowed session actions and its machine name,
-    /// then expects a 74-byte selection command before
+    /// server advertises the allowed session actions and the console user's
+    /// name, then expects a 74-byte selection command before
     /// SetEncodings/media setup.
     private func selectAppleSession() async throws {
         let lengthData = try await readControlChannel(exactly: 2)
@@ -2391,29 +2398,33 @@ public actor TransportSession {
             | UInt32(payload[payload.startIndex + 3]) << 16
             | UInt32(payload[payload.startIndex + 4]) << 8
             | UInt32(payload[payload.startIndex + 5])
-        // Prefer a direct console connection when the server offers it. Some
-        // login states offer only action 0, which requests the current console
-        // session through the same password-authenticated exchange. Action 2
-        // has a different, larger request body and is not valid here.
-        let selection: UInt8
-        if actionMask & (1 << 1) != 0 {
-            selection = 1
-        } else if actionMask & (1 << 0) != 0 {
-            selection = 0
-        } else {
-            throw VNCProtocolError.protocolViolation(
-                "Apple server offered no supported console session action")
+        let consoleUserField = payload.dropFirst(10).prefix(64)
+        let consoleUserBytes = consoleUserField.prefix { $0 != 0 }
+        let consoleUser = consoleUserBytes.isEmpty
+            ? nil : String(bytes: consoleUserBytes, encoding: .utf8)
+
+        var choice: VNCAppleSessionChoice?
+        if let sessionChoiceHandler, AppleSessionAction.offersAChoice(actionMask) {
+            let request = VNCAppleSessionChoiceRequest(
+                host: tlsIdentityHost, port: port, consoleUserName: consoleUser)
+            guard let answer = await sessionChoiceHandler(request) else {
+                throw VNCProtocolError.authenticationFailed(
+                    VNCProtocolError.sessionChoiceDeclinedReason)
+            }
+            choice = answer
         }
-        let machineNameField = payload.dropFirst(10).prefix(64)
-        let machineNameBytes = machineNameField.prefix { $0 != 0 }
-        let machineName = String(bytes: machineNameBytes, encoding: .utf8)
+        guard let selection = AppleSessionAction.selection(
+            offered: actionMask, choice: choice) else {
+            throw VNCProtocolError.protocolViolation(
+                "Apple server offered no supported session action")
+        }
 
         var request = Data(repeating: 0, count: 74)
         request[0] = 0x00
         request[1] = 0x48 // 72-byte payload
         request[2] = 0x00
         request[3] = 0x01 // protocol version
-        request[8] = selection // connect to the offered console session
+        request[8] = selection
         // This is only the viewer's display label. Keep it deterministic and
         // platform-neutral so the wire request is identical on macOS,
         // Mac Catalyst, iPhone, and iPad.
@@ -2439,9 +2450,10 @@ public actor TransportSession {
             throw VNCProtocolError.protocolViolation(
                 "Apple session selection failed (version=\(resultVersion), status=\(status))")
         }
+        joinedOwnSession = selection == AppleSessionAction.virtualDisplay
         log.info(
-            "Selected password-only Apple console session with action \(selection)"
-                + "\(machineName.map { " on \($0)" } ?? "")")
+            "Selected Apple session action \(selection)"
+                + "\(consoleUser.map { " with \($0) at the console" } ?? "")")
     }
 
     private func readReasonString() async throws -> String {
@@ -2661,6 +2673,13 @@ public actor TransportSession {
         emitState()
         await stopAppleMediaUDP()
         await tcp.close()
+        if error == .connectionClosed, joinedOwnSession {
+            // Logging out of a separate session closes the connection and
+            // nothing else. Reconnecting would log in again. The read loop
+            // and the socket's state both end up here, whichever is first.
+            continuation?.yield(.sessionEnded(
+                reason: VNCProtocolError.ownSessionEndedReason))
+        }
         continuation?.yield(.disconnected)
         continuation?.finish()
     }

@@ -4223,6 +4223,7 @@ public final class VNCSession {
             securityPolicy: configuration.securityPolicy,
             certificateValidationHandler: configuration.certificateValidationHandler,
             serverKeyValidationHandler: configuration.serverKeyValidationHandler,
+            sessionChoiceHandler: configuration.sessionChoiceHandler,
             requiresServerIdentity: configuration.requiresServerIdentity)
         negotiatedCursorRendering = cursorRendering
         transportSession = transport
