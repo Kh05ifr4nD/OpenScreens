@@ -390,6 +390,7 @@ enum DebugAutomation {
     ///     smartzoom=640,400 double-tap with two fingers there
     ///     lookup=640,400    tap with three fingers there
     ///     curtain=on|off    hide or show the remote Mac's own screen
+    ///     pw=1              Type Password, as its menu item does
     ///     lock=1            end the session, as closing its window does
     ///     w=250             wait, in milliseconds
     private static func runKeyScript(_ script: String, on session: RemoteSession) async {
@@ -553,6 +554,8 @@ enum DebugAutomation {
                 session.engine.sendClipboardText(argument)
             case "curtain":
                 session.setCurtain(argument == "on", message: "Back soon")
+            case "pw":
+                session.typePassword()
             case "lock":
                 session.end()
             case "w":
