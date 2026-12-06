@@ -576,10 +576,13 @@ struct AboutPane: View {
                 acknowledgement(
                     "BigInt",
                     "Arbitrary-precision arithmetic. MIT License, © Károly Lőrentey.")
+                acknowledgement(
+                    String(localized: "Contributors"),
+                    "Code contributed before OpenScreens moved to the GPL. MIT License, © Justus Tan, anatoly505, Aland Baban, Zach Langbert, Sangrak Choi, Pilar Perez, Mohammad Abu-Garbeyyeh.")
             } header: {
                 Text("Acknowledgements")
             } footer: {
-                Text("OpenScreens is released under the MIT License. It is an independent project and is not affiliated with Apple Inc. or any other remote-desktop vendor.")
+                Text("OpenScreens is released under the GNU General Public License, version 3 or later. It is an independent project and is not affiliated with Apple Inc. or any other remote-desktop vendor.")
             }
         }
         .formStyle(.grouped)

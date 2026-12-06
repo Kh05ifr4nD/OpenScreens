@@ -1115,6 +1115,16 @@
         }
       }
     },
+    "Code contributed before OpenScreens moved to the GPL. MIT License, © Justus Tan, anatoly505, Aland Baban, Zach Langbert, Sangrak Choi, Pilar Perez, Mohammad Abu-Garbeyyeh." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenScreens改用GPL之前贡献的代码。MIT许可证，© Justus Tan、anatoly505、Aland Baban、Zach Langbert、Sangrak Choi、Pilar Perez、Mohammad Abu-Garbeyyeh。"
+          }
+        }
+      }
+    },
     "Colour" : {
       "localizations" : {
         "zh-Hans" : {
@@ -1361,6 +1371,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "继续"
+          }
+        }
+      }
+    },
+    "Contributors" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "贡献者"
           }
         }
       }
@@ -4357,12 +4377,12 @@
         }
       }
     },
-    "OpenScreens is released under the MIT License. It is an independent project and is not affiliated with Apple Inc. or any other remote-desktop vendor." : {
+    "OpenScreens is released under the GNU General Public License, version 3 or later. It is an independent project and is not affiliated with Apple Inc. or any other remote-desktop vendor." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "OpenScreens以MIT许可证发布。它是一个独立项目，与Apple Inc.或任何其他远程桌面厂商均无关联。"
+            "value" : "OpenScreens依据GNU通用公共许可证第3版或更高版本发布。它是一个独立项目，与Apple Inc.或任何其他远程桌面厂商均无关联。"
           }
         }
       }

@@ -41,7 +41,7 @@ cp "$WORK/src/Apps/Linux/.build/release/openscreens" "$WORK/$NAME/"
 cp Apps/Linux/Resources/com.burakgon.openscreens.desktop Apps/Linux/Resources/com.burakgon.openscreens.png \
     Apps/Linux/Resources/install.sh "$WORK/$NAME/"
 cp Apps/Linux/README.md "$WORK/$NAME/README.md"
-cp LICENSE "$WORK/$NAME/" 2>/dev/null || true
+cp LICENSE NOTICE.md "$WORK/$NAME/"
 tar -czf "$OUT/$NAME.tar.gz" -C "$WORK" "$NAME"
 (cd "$OUT" && sha256sum "$NAME.tar.gz" > "$NAME.tar.gz.sha256")
 echo "Done: $OUT/$NAME.tar.gz"

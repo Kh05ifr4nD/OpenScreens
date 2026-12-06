@@ -17,7 +17,7 @@ No account, no subscription, and nothing of this project's between you and your 
 ![Controls](https://img.shields.io/badge/controls-Mac%20%C2%B7%20Windows%20%C2%B7%20Linux%20%C2%B7%20Raspberry%20Pi-2ea043)
 ![Languages](https://img.shields.io/badge/in-English%20%C2%B7%20%E7%AE%80%E4%BD%93%E4%B8%AD%E6%96%87-8250df)
 ![Swift](https://img.shields.io/badge/Swift-6-orange)
-[![License](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+[![License](https://img.shields.io/badge/license-GPLv3-blue)](LICENSE)
 
 **[Download](#install)** · **[What it does](#what-it-does)** ·
 **[Getting started](#getting-started)** · **[How fast it is](#how-fast-it-is)** ·
@@ -43,9 +43,9 @@ No account, no subscription, and nothing of this project's between you and your 
 - **A folding iPhone is a laptop.** Stand an iPhone Duo up half open: the
   desktop above the fold, a MacBook's keyboard and trackpad below it.
   [See it](#an-iphone-duo-stood-up-is-a-laptop).
-- **Nothing in between.** MIT licensed. No account, no analytics, and no
-  server of this project's. Tailscale, SSH tunnels and an SFTP file browser
-  are built in.
+- **Nothing in between.** Open source under the GPL. No account, no
+  analytics, and no server of this project's. Tailscale, SSH tunnels and an
+  SFTP file browser are built in.
 
 <p align="center">
   <b>OpenScreens is free, and stays free.</b> If it is useful to you, the ★ Star button at the top of this page is how other people find it.<br>
@@ -322,8 +322,8 @@ to the same Macs. What OpenScreens adds:
   SSH.
 - **A library.** Groups, tags, previews and search, the same on every
   device through iCloud.
-- **The source.** MIT licensed. No account to make, nothing to pay for and
-  no analytics.
+- **The source.** Open source under the GPL. No account to make, nothing to
+  pay for and no analytics.
 - **A smoother picture, and measured to be.** On the same Mac, in Standard
   mode, OpenScreens puts 95 to 99% of the frames the other screen draws on
   the glass and Screen Sharing 84 to 94%, at the same delay:
@@ -696,8 +696,8 @@ and drag it over the copy in Applications. Your library and your saved
 passwords are not kept in the app, and stay where they are.
 
 **There are many remote desktop apps. Why trust this one?** You do not
-have to take it on trust. The source is all here, under the MIT licence,
-and the Mac app is built from it, signed and notarised. There is no account
+have to take it on trust. The source is all here, under the GPL, and the
+Mac app is built from it, signed and notarised. There is no account
 and no server of this project's: a session goes from your device to your
 computer with nothing of ours in between. Besides the computers you connect
 to, the app talks to iCloud, to keep your library the same on your devices;
@@ -742,6 +742,11 @@ updates itself with [Sparkle](https://sparkle-project.org).
 
 ## License
 
-[MIT](LICENSE). OpenScreens is an independent project. It is not affiliated
-with, or endorsed by, Apple or any maker of remote-desktop software. Mac,
-iPhone, iPad and macOS are trademarks of Apple Inc.
+OpenScreens is free software, under the
+[GNU General Public License, version 3](LICENSE) or (at your option) any
+later version. Releases up to 1.6.5 were made under the MIT License; the
+parts of OpenScreens still under it are listed in [NOTICE.md](NOTICE.md).
+
+OpenScreens is an independent project. It is not affiliated with, or
+endorsed by, Apple or any maker of remote-desktop software. Mac, iPhone,
+iPad and macOS are trademarks of Apple Inc.

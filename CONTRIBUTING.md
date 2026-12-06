@@ -116,8 +116,24 @@ read-me.
 - **The engine stays upstreamable.** Changes under `Vendor/rootshell-vnc` are
   separate commits prefixed `engine:`, each standing on its own, so they can
   be offered upstream and re-applied when the engine is updated.
-- **No code from projects whose licence is not compatible with MIT.** Notes
-  about a protocol are fine to learn from; copied GPL or AGPL code is not.
+- **Code from elsewhere only under a permissive licence,** such as MIT, BSD
+  or Apache 2.0. Notes about a protocol are fine to learn from; code copied
+  from a GPL or AGPL project is not, though OpenScreens is under the GPL
+  itself: with it in, OpenScreens could not be published on the App Store.
+
+## Licence
+
+OpenScreens is under the GNU General Public License, version 3 or (at your
+option) any later version, and so is what you contribute to it. By sending
+a contribution you also allow Burak Goncu, who publishes OpenScreens, to:
+
+- publish it as part of OpenScreens through app stores, such as Apple's App
+  Store and TestFlight, whose terms the GPL does not allow on its own; and
+- offer a change to `Vendor/rootshell-vnc` to rootshellVNC under its MIT
+  License, which is what keeps the engine upstreamable.
+
+What was contributed before OpenScreens moved to the GPL stays under the
+MIT License it was contributed under; [NOTICE.md](NOTICE.md) says which.
 
 ## Style
 

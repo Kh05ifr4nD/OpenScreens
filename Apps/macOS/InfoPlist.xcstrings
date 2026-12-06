@@ -8,13 +8,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Released under the MIT License."
+            "value" : "Released under the GNU General Public License, version 3 or later."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "以MIT许可证发布。"
+            "value" : "依据GNU通用公共许可证第3版或更高版本发布。"
           }
         }
       }
