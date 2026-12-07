@@ -349,7 +349,7 @@ final class AppleAdaptiveDCTDecoder {
                                         bytesPerRow: bytesPerRow)
                                     recordCopySource(
                                         validationSource: pixelSourceGlobalIndex,
-                                        pixelSource: pixelSourceGlobalIndex,
+                                        sourceX: sourcePixelX, sourceY: sourcePixelY,
                                         for: globalIndex)
 
                                 case 2:
@@ -368,7 +368,7 @@ final class AppleAdaptiveDCTDecoder {
                                         - ((framebufferWidth + 7) / 8)
                                     recordCopySource(
                                         validationSource: sourceGlobalIndex,
-                                        pixelSource: sourceGlobalIndex,
+                                        sourceX: pixelX, sourceY: pixelY - 8,
                                         for: globalIndex)
 
                                 case 3:
@@ -504,17 +504,19 @@ final class AppleAdaptiveDCTDecoder {
         guard index >= 0, index < tileStates.count else { return }
         tileStates.metadata[index].generation = generation
         tileStates.metadata[index].validationSource = -1
-        tileStates.metadata[index].pixelSource = -1
+        tileStates.metadata[index].sourcePixelOffset = -1
     }
 
     private func recordCopySource(
-        validationSource: Int?, pixelSource: Int, for destination: Int
+        validationSource: Int, sourceX: Int, sourceY: Int, for destination: Int
     ) {
         guard destination >= 0, destination < tileStates.count,
-            pixelSource >= 0, pixelSource < tileStates.count
+            validationSource >= 0, validationSource < tileStates.count,
+            sourceX >= 0, sourceX < framebufferWidth,
+            sourceY >= 0, sourceY < framebufferHeight
         else { return }
-        tileStates.metadata[destination].validationSource = validationSource ?? -1
-        tileStates.metadata[destination].pixelSource = pixelSource
+        tileStates.metadata[destination].validationSource = validationSource
+        tileStates.metadata[destination].sourcePixelOffset = sourceY * framebufferWidth + sourceX
     }
 
     private struct DecodedTile {
@@ -540,7 +542,8 @@ final class AppleAdaptiveDCTDecoder {
             var crCount: UInt8 = 0
             // Copy references are valid only within the same base generation.
             var validationSource = -1
-            var pixelSource = -1
+            // A rectangle can start between tiles on the global 8-pixel grid.
+            var sourcePixelOffset = -1
             var generation: UInt64 = 0
         }
         let count: Int
@@ -689,21 +692,15 @@ final class AppleAdaptiveDCTDecoder {
                             // tiles' base-update generation counters.
                             let metadata = tileStates.metadata[globalIndex]
                             let validationSource = metadata.validationSource
-                            let pixelSource = metadata.pixelSource
-                            if validationSource >= 0, pixelSource >= 0,
+                            let sourcePixelOffset = metadata.sourcePixelOffset
+                            if drawPixels, validationSource >= 0, sourcePixelOffset >= 0,
                                 tileStates.metadata[validationSource].generation == metadata.generation
                             {
-                                let sourcePixelX =
-                                    (pixelSource % framebufferTilesWide) * 8
-                                let sourcePixelY =
-                                    (pixelSource / framebufferTilesWide) * 8
-                                if drawPixels {
-                                    copyTile(
-                                        fromX: sourcePixelX, fromY: sourcePixelY,
-                                        toX: pixelX, toY: pixelY,
-                                        base: raw, width: width, height: height,
-                                        bytesPerRow: bytesPerRow)
-                                }
+                                copyTile(
+                                    fromX: sourcePixelOffset % width, fromY: sourcePixelOffset / width,
+                                    toX: pixelX, toY: pixelY,
+                                    base: raw, width: width, height: height,
+                                    bytesPerRow: bytesPerRow)
                             }
                             cached = nil
                             updatesTileState = false

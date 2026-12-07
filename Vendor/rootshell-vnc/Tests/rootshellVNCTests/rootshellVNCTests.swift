@@ -1465,6 +1465,61 @@ final class AppleAdaptiveDCTDecoderTests: XCTestCase {
             framebuffer.getPixels(x: 8, y: 0, width: 8, height: 8))
     }
 
+    func testType1CopyUsesActualSourceOrigin() throws {
+        // Cover every 8-pixel phase plus copies clipped at the right and bottom edges.
+        let sourceOrigins = Array(8...15) + [25]
+        for y in sourceOrigins {
+            for x in sourceOrigins {
+                for vertical in [false, true] {
+                    let framebufferWidth = x == 25 ? 38 : 32
+                    let framebufferHeight = y == 25 ? 38 : 32
+                    let framebuffer = Framebuffer(
+                        width: framebufferWidth, height: framebufferHeight,
+                        pixelFormat: .bgra8888)
+                    let decoder = AppleAdaptiveDCTDecoder()
+                    let rect = FramebufferRect(
+                        x: UInt16(x), y: UInt16(y),
+                        width: vertical ? 8 : 16, height: vertical ? 16 : 8,
+                        encoding: .appleMultiVariantScreenshare)
+                    let destX = x + (vertical ? 0 : 8)
+                    let destY = y + (vertical ? 8 : 0)
+                    let copiedWidth = min(8, framebufferWidth - destX)
+                    let copiedHeight = min(8, framebufferHeight - destY)
+
+                    // Create a coefficient tile followed by a horizontal or vertical copy.
+                    try decoder.render(
+                        rect: rect,
+                        payload: Data([
+                            0, 0, 0, 10, 0, 1, 1, 0, 0, 8,
+                            vertical ? 0x52 : 0x51, 0, 0, 0x10,
+                        ]),
+                        to: framebuffer)
+                    let base = framebuffer.getPixels(
+                        x: x, y: y, width: copiedWidth, height: copiedHeight)
+                    XCTAssertEqual(
+                        framebuffer.getPixels(
+                            x: destX, y: destY, width: copiedWidth, height: copiedHeight),
+                        base,
+                        "Initial source \(x),\(y), vertical copy: \(vertical)")
+
+                    // Refine the source, then repeat the copy into the related tile.
+                    try decoder.render(
+                        rect: rect,
+                        payload: Data([0, 0, 0, 5, 1, 0, 0, 0x40, 0xa8]),
+                        to: framebuffer)
+                    let refined = framebuffer.getPixels(
+                        x: x, y: y, width: copiedWidth, height: copiedHeight)
+                    XCTAssertNotEqual(refined, base)
+                    XCTAssertEqual(
+                        framebuffer.getPixels(
+                            x: destX, y: destY, width: copiedWidth, height: copiedHeight),
+                        refined,
+                        "Source (\(x),\(y)), vertical copy: \(vertical)")
+                }
+            }
+        }
+    }
+
     func testType1CopyAtPartialRectRowUsesPreviousCommandTileGeneration() throws {
         let framebuffer = Framebuffer(
             width: 24, height: 16, pixelFormat: .bgra8888)
