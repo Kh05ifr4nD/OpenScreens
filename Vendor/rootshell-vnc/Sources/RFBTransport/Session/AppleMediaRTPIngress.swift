@@ -158,8 +158,10 @@ struct AppleMediaRTPReorderBuffer {
         let missingSequences: [UInt16]
     }
 
+    fileprivate typealias Release = (ssrc: UInt32, arrivalOrdinal: UInt64, data: Data)
+
     struct Result {
-        fileprivate var released: [(ssrc: UInt32, arrivalOrdinal: UInt64, data: Data)] = []
+        fileprivate var released: [Release] = []
         fileprivate var preorderedPackets: [Data]?
         var gaps: [Gap] = []
         var retransmissionRequests: [RetransmissionRequest] = []
@@ -235,7 +237,8 @@ struct AppleMediaRTPReorderBuffer {
     /// SSRC has an RTP hole. Letting one band advance while another waits for
     /// retransmission makes the DON reorderer skip the missing global picture
     /// and submit dependent HEVC frames before loss recovery can gate them.
-    private var compoundGapHeldPackets: [Data] = []
+    private var compoundGapHeldPackets: [Release] = []
+    private var compoundGapSources: Set<UInt32> = []
     /// Internal diagnostic used by regression tests to ensure loss handling
     /// scales with sequence holes rather than packets buffered behind them.
     private(set) var nearestFutureScanCount: UInt64 = 0
@@ -401,6 +404,7 @@ struct AppleMediaRTPReorderBuffer {
     mutating func reset() {
         streams.removeAll(keepingCapacity: false)
         compoundGapHeldPackets.removeAll(keepingCapacity: false)
+        compoundGapSources.removeAll(keepingCapacity: false)
         nextOrdinal = 0
         nearestFutureScanCount = 0
     }
@@ -534,22 +538,40 @@ struct AppleMediaRTPReorderBuffer {
     /// same ordering makes VideoStreamManager observe and gate the sequence
     /// jump before any held sibling-band picture can be decoded.
     private mutating func finalizeCompoundGapHold(_ input: Result) -> Result {
+        // A single band is already drained in sequence. A second gap must
+        // not hold back the packets that closed the first one.
+        guard streams.count > 1 else { return input }
         let hasPendingGap = streams.values.contains { $0.gapDeadlineNanos != nil }
-        // Normal media never pays for packet materialization or array copies.
-        // The holding path is cold and exists only for an observed RTP hole.
         guard hasPendingGap || !compoundGapHeldPackets.isEmpty else { return input }
 
         var result = input
-        let packets = result.packets
-        result.released.removeAll(keepingCapacity: false)
+        result.released = []
+        compoundGapHeldPackets.append(contentsOf: input.released)
         if hasPendingGap {
-            compoundGapHeldPackets.append(contentsOf: packets)
+            // Remember which bands are waiting. An insert on a healthy band
+            // can also expire a gap, releasing both bands in the same call.
+            compoundGapSources.removeAll(keepingCapacity: true)
+            for (source, state) in streams where state.gapDeadlineNanos != nil {
+                compoundGapSources.insert(source)
+            }
             result.preorderedPackets = []
             return result
         }
 
-        result.preorderedPackets = packets + compoundGapHeldPackets
+        // Earlier fragments of the repaired band must precede its repair,
+        // even across sequence wraparound. Only siblings wait behind it.
+        var repaired = Result()
+        var siblings = Result()
+        for packet in compoundGapHeldPackets {
+            if compoundGapSources.contains(packet.ssrc) {
+                repaired.released.append(packet)
+            } else {
+                siblings.released.append(packet)
+            }
+        }
+        result.preorderedPackets = repaired.packets + siblings.packets
         compoundGapHeldPackets.removeAll(keepingCapacity: true)
+        compoundGapSources.removeAll(keepingCapacity: true)
         return result
     }
 

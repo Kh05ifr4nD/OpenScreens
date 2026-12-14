@@ -72,6 +72,54 @@ final class AppleMediaRTPIngressTests: XCTestCase {
         XCTAssertTrue(result.retransmissionRequests.isEmpty)
     }
 
+    func testOverlappingGapsOnOneSourcePreservePacketOrder() {
+        var reorder = makeReorderBuffer()
+        _ = reorder.insert(packet: packet(10), ssrc: 1, sequence: 10, nowNanos: 0)
+        _ = reorder.flushExpired(nowNanos: 8)
+        _ = reorder.insert(packet: packet(12), ssrc: 1, sequence: 12, nowNanos: 9)
+        _ = reorder.insert(packet: packet(14), ssrc: 1, sequence: 14, nowNanos: 10)
+
+        // Closing the first gap makes two packets usable while 13 is still missing.
+        let first = reorder.insert(packet: packet(11), ssrc: 1, sequence: 11, nowNanos: 11)
+        XCTAssertEqual(first.packets, [packet(11), packet(12)])
+        XCTAssertTrue(first.gaps.isEmpty)
+
+        let second = reorder.insert(packet: packet(13), ssrc: 1, sequence: 13, nowNanos: 12)
+        XCTAssertEqual(second.packets, [packet(13), packet(14)])
+        XCTAssertTrue(second.gaps.isEmpty)
+    }
+
+    func testRecoveredBandKeepsItsEarlierPacketsAheadOfTheRepairAcrossWraparound() {
+        var reorder = makeReorderBuffer()
+        _ = reorder.insert(packet: packet(0), ssrc: 1, sequence: 65_533, nowNanos: 0)
+        _ = reorder.insert(packet: packet(20), ssrc: 2, sequence: 20, nowNanos: 1)
+        _ = reorder.flushExpired(nowNanos: 9)
+
+        _ = reorder.insert(packet: packet(2), ssrc: 1, sequence: .max, nowNanos: 10)
+        _ = reorder.insert(packet: packet(21), ssrc: 2, sequence: 21, nowNanos: 11)
+        _ = reorder.insert(packet: packet(4), ssrc: 1, sequence: 1, nowNanos: 12)
+        let first = reorder.insert(packet: packet(1), ssrc: 1, sequence: 65_534, nowNanos: 13)
+        XCTAssertTrue(first.packets.isEmpty)
+
+        let second = reorder.insert(packet: packet(3), ssrc: 1, sequence: 0, nowNanos: 14)
+        XCTAssertEqual(second.packets, [packet(1), packet(2), packet(3), packet(4), packet(21)])
+        XCTAssertTrue(second.gaps.isEmpty)
+    }
+
+    func testSiblingArrivalThatExpiresAGapDoesNotOvertakeHeldPackets() {
+        var reorder = makeReorderBuffer()
+        _ = reorder.insert(packet: packet(10), ssrc: 1, sequence: 10, nowNanos: 0)
+        _ = reorder.insert(packet: packet(20), ssrc: 2, sequence: 20, nowNanos: 1)
+        _ = reorder.flushExpired(nowNanos: 9)
+        _ = reorder.insert(packet: packet(12), ssrc: 1, sequence: 12, nowNanos: 10)
+        _ = reorder.insert(packet: packet(21), ssrc: 2, sequence: 21, nowNanos: 11)
+
+        // The same insert reports the loss on band 1 and releases 22 on band 2.
+        let result = reorder.insert(packet: packet(22), ssrc: 2, sequence: 22, nowNanos: 40)
+        XCTAssertEqual(result.gaps, [.init(ssrc: 1, missingPacketCount: 1)])
+        XCTAssertEqual(result.packets, [packet(12), packet(21), packet(22)])
+    }
+
     func testMissingPacketRequestsRetransmissionBeforeBecomingLoss() {
         var reorder = makeReorderBuffer()
         _ = reorder.insert(packet: packet(10), ssrc: 7, sequence: 10, nowNanos: 0)
