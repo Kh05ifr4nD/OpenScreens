@@ -61,6 +61,54 @@ struct SessionEndToEndTests {
         return condition()
     }
 
+    @Test func fittedMacWaitsForTheFirstCanvasMeasurement() async throws {
+        let (session, server, model) = try await makeSession {
+            $0.kind = .mac
+            $0.settings.quality = .highPerformance
+            $0.settings.resolution = .matchWindow
+            $0.settings.displays = .single
+        }
+        defer {
+            model.sessions.close(session)
+            server.stop()
+        }
+        let start = Task.immediate { await session.startWhenCanvasIsReady() }
+        // The task has run up to its first suspension on the main actor.
+        #expect(session.phase == .idle)
+        let first = CGSize(width: 951, height: 669)
+        session.viewDidResize(to: first, displayScale: 3)
+        await start.value
+        guard case .awaitingCredentials = session.phase else {
+            Issue.record("Expected sign-in after the first canvas measurement, got \(session.phase)")
+            return
+        }
+        #expect(session.lastRequestedViewSize == first)
+    }
+
+    @Test func cancelledCanvasWaitLeavesStartupToTheNextViewEvenWithoutASize() async throws {
+        let (session, server, model) = try await makeSession {
+            $0.kind = .mac
+            $0.settings.quality = .highPerformance
+            $0.settings.resolution = .matchWindow
+        }
+        defer {
+            model.sessions.close(session)
+            server.stop()
+        }
+        let previousView = Task { await session.startWhenCanvasIsReady() }
+        previousView.cancel()
+        await previousView.value
+        #expect(session.phase == .idle)
+
+        // A missing external display must not block sign-in indefinitely.
+        await session.startWhenCanvasIsReady()
+        guard case .awaitingCredentials = session.phase else {
+            Issue.record("Expected sign-in without a canvas, got \(session.phase)")
+            return
+        }
+        #expect(session.lastRequestedViewSize == nil)
+    }
+
     @Test func connectsAndReceivesThePicture() async throws {
         let (session, server, model) = try await makeSession()
         defer {

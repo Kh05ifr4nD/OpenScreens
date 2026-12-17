@@ -749,12 +749,7 @@ private struct ExternalDisplayControls: View {
             }
         }
         .task(id: session.id) {
-            // Starting is the canvas's to do on the phone. Here it is on the
-            // display, so the phone does it, a moment later so that the
-            // display's canvas has been laid out and the desktop is made the
-            // display's size from the first.
-            try? await Task.sleep(for: .milliseconds(80))
-            session.startIfNeverStarted()
+            await session.startWhenCanvasIsReady()
         }
         .sheet(isPresented: $showsFiles) {
             FileBrowserView(computer: session.computer)

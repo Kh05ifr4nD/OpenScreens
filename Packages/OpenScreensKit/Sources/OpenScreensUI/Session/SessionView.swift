@@ -66,10 +66,7 @@ public struct SessionView: View {
         }
         .animation(.smooth(duration: 0.28), value: session.phase)
         .task(id: session.id) {
-            // Give the canvas one layout pass first, so a desktop that follows
-            // the window is created at the right size from the start.
-            try? await Task.sleep(for: .milliseconds(80))
-            session.startIfNeverStarted()
+            await session.startWhenCanvasIsReady()
         }
         .onChange(of: session.phase) { _, phase in
             if phase == .ended {

@@ -636,6 +636,24 @@ public final class RemoteSession: Identifiable {
         start()
     }
 
+    /// A fitted Mac display needs the canvas measurement before the first
+    /// media negotiation. An external display can attach after the phone view.
+    func startWhenCanvasIsReady() async {
+        guard !wasStarted else { return }
+        if computer.kind.isApple, settings.quality == .highPerformance, settings.resolution == .matchWindow {
+            let deadline = ContinuousClock.now + .milliseconds(600)
+            while lastViewSize == .zero, .now < deadline {
+                guard !Task.isCancelled, !wasStarted, !hasEnded else { return }
+                try? await Task.sleep(for: .milliseconds(16))
+            }
+        } else {
+            // Keep the existing layout delay for other session types.
+            try? await Task.sleep(for: .milliseconds(80))
+        }
+        guard !Task.isCancelled, !hasEnded else { return }
+        startIfNeverStarted()
+    }
+
     public func cancelCredentials() {
         credentialPrompt = nil
         end()
