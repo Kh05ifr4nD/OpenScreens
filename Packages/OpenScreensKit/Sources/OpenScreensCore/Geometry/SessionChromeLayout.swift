@@ -44,6 +44,49 @@ public struct SessionChromeLayout: Equatable, Sendable {
     /// The shortest strip worth standing the controls in.
     public static let shortestStrip: CGFloat = 220
 
+    public static let toolbarEndPadding: CGFloat = 8
+
+    /// The glass can occupy part of the camera's touch margin. Its end
+    /// padding keeps the first and last buttons outside the reserved frame.
+    public static func cameraExclusion(_ frame: CGRect, top: CGFloat, bottom: CGFloat) -> CGRect {
+        let upper = min(toolbarEndPadding, max(0, top))
+        let lower = min(toolbarEndPadding, max(0, bottom))
+        return CGRect(x: frame.minX, y: frame.minY + upper, width: frame.width,
+                      height: frame.height - upper - lower)
+    }
+
+    /// Share all available space between visible buttons. Scroll when
+    /// even the compact rows cannot fit.
+    public static func toolbarRowHeight(height: CGFloat, count: Int) -> CGFloat {
+        max(38, (height - 2 * toolbarEndPadding) / CGFloat(max(1, count)))
+    }
+
+    /// The longest part of the side strip clear of the screen corners and
+    /// camera.
+    public static func toolbarFrame(in strip: CGRect, avoiding occlusions: [CGRect]) -> CGRect {
+        // A camera already takes space at one end. Keep a smaller margin
+        // at the free end of the capsule in that layout.
+        let normal = strip.insetBy(dx: 0, dy: 22)
+        guard occlusions.contains(where: { $0.intersects(normal) }) else { return normal }
+        let area = strip.insetBy(dx: 0, dy: 8)
+        let obstacles = occlusions.map { area.intersection($0) }
+            .filter { !$0.isEmpty }
+            .sorted { $0.minY < $1.minY }
+        var start = area.minY
+        var best = CGRect(x: area.minX, y: start, width: area.width, height: 0)
+        for obstacle in obstacles {
+            if obstacle.minY - start > best.height {
+                best.origin.y = start
+                best.size.height = obstacle.minY - start
+            }
+            start = max(start, obstacle.maxY)
+        }
+        if area.maxY - start > best.height {
+            return CGRect(x: area.minX, y: start, width: area.width, height: area.maxY - start)
+        }
+        return best
+    }
+
     /// - Parameters:
     ///   - size: The whole screen, or window.
     ///   - safeArea: What the system keeps content out of, at each edge.

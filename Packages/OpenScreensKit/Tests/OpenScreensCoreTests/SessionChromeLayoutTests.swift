@@ -136,6 +136,46 @@ struct SessionChromeLayoutTests {
 
     // MARK: The controls
 
+    @Test func cameraMarginCanHoldGlassButNotButtons() {
+        let top = CGRect(x: 12, y: 0, width: 60, height: 82)
+        let bottom = CGRect(x: 12, y: 384, width: 60, height: 82)
+        let padding = SessionChromeLayout.toolbarEndPadding
+        let upper = SessionChromeLayout.cameraExclusion(top, top: 0, bottom: 12)
+        let lower = SessionChromeLayout.cameraExclusion(bottom, top: 4, bottom: 0)
+        #expect(upper.maxY + padding == top.maxY)
+        #expect(lower.minY == bottom.minY + 4)
+        #expect(lower.minY - padding <= bottom.minY)
+        #expect(SessionChromeLayout.cameraExclusion(top, top: 0, bottom: 0) == top)
+        for count in 7...9 {
+            let row = SessionChromeLayout.toolbarRowHeight(height: 384, count: count)
+            #expect(abs(row * CGFloat(count) + 2 * padding - 384) < 0.001)
+        }
+        #expect(SessionChromeLayout.toolbarRowHeight(height: 300, count: 9) == 38)
+    }
+
+    @Test func cameraMovesTheToolbarInBothFoldedLandscapeOrientations() {
+        let left = CGRect(x: 0, y: 0, width: 84, height: 466)
+        let right = CGRect(x: 594, y: 0, width: 84, height: 466)
+        let top = CGRect(x: 12, y: 0, width: 60, height: 90)
+        let bottom = CGRect(x: 606, y: 376, width: 60, height: 90)
+        #expect(SessionChromeLayout.toolbarFrame(in: left, avoiding: [top])
+            == CGRect(x: 0, y: 90, width: 84, height: 368))
+        #expect(SessionChromeLayout.toolbarFrame(in: right, avoiding: [bottom])
+            == CGRect(x: 594, y: 8, width: 84, height: 368))
+        #expect(SessionChromeLayout.toolbarFrame(in: left, avoiding: [bottom]) == left.insetBy(dx: 0, dy: 22))
+        #expect(SessionChromeLayout.toolbarFrame(in: right, avoiding: []) == right.insetBy(dx: 0, dy: 22))
+    }
+
+    @Test func toolbarUsesTheLongestClearSpanBetweenOverlappingRegions() {
+        let strip = CGRect(x: 0, y: 0, width: 84, height: 466)
+        let frames = [CGRect(x: 0, y: 310, width: 60, height: 60),
+                      CGRect(x: 20, y: 70, width: 40, height: 40),
+                      CGRect(x: 20, y: 30, width: 40, height: 60)]
+        #expect(SessionChromeLayout.toolbarFrame(in: strip, avoiding: frames)
+            == CGRect(x: 0, y: 110, width: 84, height: 200))
+        #expect(SessionChromeLayout.toolbarFrame(in: strip, avoiding: [strip]).isEmpty)
+    }
+
     @Test func theControlsStandInAStripThePictureCannotUse() {
         // An iPhone Duo's cover display keeps a strip clear down its right.
         let layout = SessionChromeLayout(size: CGSize(width: 466, height: 678), safeArea: insets(0, 0, 34, 84))

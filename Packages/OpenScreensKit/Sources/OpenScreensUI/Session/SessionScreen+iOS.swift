@@ -349,10 +349,16 @@ struct SessionControls: View {
                 ?? SessionChromeLayout(size: geometry.size, safeArea: .zero)
             switch layout.controls {
             case .strip(let strip):
-                bar(.vertical)
-                    // The screen's corners are at both ends of the strip.
-                    .frame(width: strip.width, height: max(strip.height - 44, 0))
-                    .position(x: strip.midX, y: strip.midY)
+                let frame = SessionChromeLayout.toolbarFrame(
+                    in: strip, avoiding: cameraRegions(in: geometry))
+                if frame.height >= 58 {
+                    let avoidsCamera = frame != strip.insetBy(dx: 0, dy: 22)
+                    bar(.vertical, availableHeight: avoidsCamera ? frame.height : nil)
+                        .frame(width: frame.width, height: frame.height)
+                        .position(x: frame.midX, y: frame.midY)
+                } else {
+                    floating(layout)
+                }
             case .floating:
                 floating(layout)
             }
@@ -388,6 +394,16 @@ struct SessionControls: View {
                 session.sendFiles(urls)
             }
             session.requestKeyboardFocus()
+        }
+    }
+
+    private func cameraRegions(in geometry: GeometryProxy) -> [CGRect] {
+        guard #available(iOS 27.1, *), bridge.hingePosture == .folded,
+              geometry.size.width > geometry.size.height else { return [] }
+        // The strip is measured in the canvas's physical coordinates.
+        return geometry.reservedRegions(kind: .occlusion, layoutDirectionBehavior: .fixed).map { region in
+            SessionChromeLayout.cameraExclusion(
+                region.frame, top: region.margins.top, bottom: region.margins.bottom)
         }
     }
 
@@ -473,38 +489,52 @@ struct SessionControls: View {
     // MARK: The bar
 
     /// The controls in a row, or one above the other in a strip.
-    private func bar(_ axis: Axis) -> some View {
+    private func bar(_ axis: Axis, availableHeight: CGFloat? = nil) -> some View {
         // In a row or column of their own when there is room for all of
         // them, and one that scrolls when there is not.
-        ViewThatFits(in: axis == .horizontal ? .horizontal : .vertical) {
-            stack(axis)
+        let rowHeight = availableHeight.map { height in
+            SessionChromeLayout.toolbarRowHeight(
+                height: height, count: 7 + (showsKeyboardButton ? 1 : 0) + (pictureInPicture == nil ? 0 : 1))
+        }
+        return ViewThatFits(in: axis == .horizontal ? .horizontal : .vertical) {
+            stack(axis, rowHeight: rowHeight)
             ScrollView(axis == .horizontal ? .horizontal : .vertical, showsIndicators: false) {
-                stack(axis)
+                stack(axis, rowHeight: rowHeight)
             }
         }
         .frame(maxWidth: axis == .horizontal ? 560 : nil)
+        // Glass draws the background. Keep scrolling buttons and their
+        // hit targets inside the same capsule.
+        .clipShape(.capsule)
+        .contentShape(.capsule)
         .glassEffect(.regular, in: .capsule)
         .simultaneousGesture(TapGesture().onEnded { wasUsed = true })
         .transition(.opacity.combined(with: .scale(scale: 0.9)))
     }
 
     @ViewBuilder
-    private func stack(_ axis: Axis) -> some View {
+    private func stack(_ axis: Axis, rowHeight: CGFloat?) -> some View {
         let spacing: CGFloat = sizeClass == .compact ? 2 : 6
         if axis == .horizontal {
             HStack(spacing: spacing) { buttons }
                 .padding(.horizontal, 8)
                 .padding(.vertical, 5)
         } else {
-            VStack(spacing: spacing) { buttons }
+            VStack(spacing: rowHeight == nil ? spacing : 0) { buttons }
+                .environment(\.sessionToolbarButtonHeight, rowHeight ?? 42)
                 .padding(.horizontal, 5)
-                .padding(.vertical, 8)
+                .padding(.vertical, SessionChromeLayout.toolbarEndPadding)
+                .fixedSize(horizontal: false, vertical: true)
         }
+    }
+
+    private var showsKeyboardButton: Bool {
+        !showsHardwareKeyboardHint || bridge.isKeyboardVisible
     }
 
     @ViewBuilder
     private var buttons: some View {
-        if !showsHardwareKeyboardHint || bridge.isKeyboardVisible {
+        if showsKeyboardButton {
             ToolbarButton(
                 "Keyboard",
                 systemName: bridge.isKeyboardVisible ? "keyboard.chevron.compact.down" : "keyboard",
@@ -643,7 +673,12 @@ private struct ScreenshotShareSheet: UIViewControllerRepresentable {
     func updateUIViewController(_ controller: UIActivityViewController, context: Context) {}
 }
 
+private extension EnvironmentValues {
+    @Entry var sessionToolbarButtonHeight: CGFloat = 42
+}
+
 private struct ToolbarIcon: View {
+    @Environment(\.sessionToolbarButtonHeight) private var buttonHeight
     let systemName: String
     var isActive = false
     var tint: Color?
@@ -653,8 +688,8 @@ private struct ToolbarIcon: View {
             .font(.system(size: 17, weight: .medium))
             .symbolVariant(isActive ? .fill : .none)
             .foregroundStyle(tint ?? (isActive ? Color.accentColor : Color.primary))
-            .frame(width: 42, height: 42)
-            .contentShape(.circle)
+            .frame(width: 42, height: buttonHeight)
+            .contentShape(.capsule)
     }
 }
 
