@@ -2230,8 +2230,12 @@ public final class VNCSession {
             cancelScheduledLoginPasswordSend()
         }
 
-        guard connectionState.isConnected,
-              let transport = transportSession,
+        requestPreparedDisplayIfNeeded()
+    }
+
+    private func requestPreparedDisplayIfNeeded() {
+        guard connectionState.isConnected, configuration.displaySizingMode == .matchClient,
+              let transport = transportSession, let requested = preparedClientDisplaySize,
               requested != lastRequestedClientDisplaySize else { return }
 
         if isHighPerformanceMode {
@@ -2625,6 +2629,9 @@ public final class VNCSession {
         hasEstablishedConnection = true
         lastError = nil
         connectionState = .connected
+        // A fold or rotation during authentication may have superseded the
+        // opening request. No further layout pass is guaranteed.
+        requestPreparedDisplayIfNeeded()
     }
 
     /// A zero-sized ServerInit makes Apple's display layout authoritative for

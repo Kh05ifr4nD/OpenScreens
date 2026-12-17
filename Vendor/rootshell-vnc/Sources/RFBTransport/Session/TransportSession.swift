@@ -936,10 +936,8 @@ public actor TransportSession {
     /// landed on a 1× surface even though the mode explicitly described 2×.
     private let appleVirtualDisplayMaximumPixelWidth: UInt32 = 8_192
     private let appleVirtualDisplayMaximumPixelHeight: UInt32 = 8_192
-    /// A staged virtual-display replacement must wait until the initial Apple
-    /// media graph emits video. Message 2 only completes control negotiation;
-    /// replacing the display before the first RTP packet can retire the
-    /// physical capture graph before it has installed a source.
+    /// Once SetEncodings starts capture, replacements must wait for actual
+    /// video. The opening display is configured before that boundary.
     private var completedInitialAppleMediaNegotiation = false
     /// Catalyst replaces ConnectionView with the live desktop immediately
     /// after the first source arrives. Those two views can report slightly
@@ -1969,6 +1967,8 @@ public actor TransportSession {
             pointWidth: pointWidth,
             pointHeight: pointHeight)
         guard requested != lastSentRemoteDisplaySize else {
+            // A rotation can return to the in-flight size before it arrives.
+            pendingRemoteDisplaySize = nil
             emitAppleRemoteDisplayResizeSettled()
             return usesAppleVirtualDisplays
                 ? .appleVirtualDisplay
@@ -2394,13 +2394,6 @@ public actor TransportSession {
             log.info("KDE's Desktop Sharing: typed characters get the Shift they need, and clipboard text is UTF-8")
         }
 
-        let serverInit = ServerInit(
-            framebufferWidth: width,
-            framebufferHeight: height,
-            pixelFormat: pf,
-            name: name
-        )
-
         self.fbWidth = width
         self.fbHeight = height
         usesDeferredAppleDisplayLayout = width == 0 || height == 0
@@ -2419,6 +2412,15 @@ public actor TransportSession {
                 || appleServerCapabilities?.announcesSessionSelection == true {
                 try await selectAppleSession()
             }
+            // SetEncodings can start the first capture immediately. Install
+            // the measured virtual desktop first, before there is a physical
+            // stream to tear down. A late measurement still uses the staged
+            // resize path once the initial video sources are ready.
+            if requestsVirtualDisplays, usesAppleVirtualDisplays,
+               let opening = pendingRemoteDisplaySize {
+                try await sendAppleVirtualDisplaySize(opening)
+                sentAppleMediaInitialSetDisplay = true
+            }
         } else if let appleServerCapabilities {
             if appleServerCapabilities.announcesSessionSelection {
                 try await selectAppleSession()
@@ -2432,6 +2434,10 @@ public actor TransportSession {
             }
         }
 
+        // The Mac does not repeat ServerInit for a virtual display. Bootstrap
+        // both the first update request and the viewer with the active size.
+        let serverInit = ServerInit(
+            framebufferWidth: fbWidth, framebufferHeight: fbHeight, pixelFormat: pf, name: name)
         let actions = stateMachine.handle(event: .receivedServerInit(serverInit))
         emitState()
         // High Performance still begins with the ordinary post-ServerInit
@@ -4012,6 +4018,7 @@ public actor TransportSession {
 
     private func requestAppleMediaReconfigurationIfNeeded() async throws {
         guard requestAppleMediaStream,
+              completedInitialAppleMediaNegotiation,
               requestedDisplayCount > 1,
               appleDisplayReconfigurationGeneration != nil,
               !sentAppleMediaReconfigurationRequest else { return }
@@ -7048,8 +7055,10 @@ public actor TransportSession {
         if !completedInitialAppleMediaNegotiation,
            appleMediaVideoSSRCChannels.count >= requiredInitialSources {
             completedInitialAppleMediaNegotiation = true
-            Task { [weak self] in
-                await self?.applyStagedVirtualDisplayAfterInitialVideo()
+            if pendingRemoteDisplaySize != nil, appleDisplayReconfigurationGeneration == nil {
+                Task { [weak self] in
+                    await self?.applyStagedVirtualDisplayAfterInitialVideo()
+                }
             }
         }
         if let awaitedGeneration = appleDisplayReconfigurationGeneration,
