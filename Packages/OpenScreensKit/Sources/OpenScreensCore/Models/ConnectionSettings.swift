@@ -59,6 +59,14 @@ public struct ConnectionSettings: Codable, Hashable, Sendable {
     public var cursor: CursorMode
     /// How touches are interpreted on iPhone and iPad.
     public var touchInput: TouchInputMode
+
+    // Leave the key absent when an older computer is decoded and saved again.
+    private var nativeTouch: Bool?
+
+    public var usesNativeTouch: Bool {
+        get { nativeTouch ?? true }
+        set { nativeTouch = newValue }
+    }
     public var naturalScrolling: Bool
     public var scrollSpeed: Double
     /// Tracking speed of the virtual pointer in trackpad mode.
@@ -206,6 +214,7 @@ public struct ConnectionSettings: Codable, Hashable, Sendable {
             PictureInPictureFrameRate.self, forKey: .pictureInPictureFrameRate) ?? d.pictureInPictureFrameRate
         observeOnly = try c.decodeIfPresent(Bool.self, forKey: .observeOnly) ?? d.observeOnly
         cursor = try c.decodeIfPresent(CursorMode.self, forKey: .cursor) ?? d.cursor
+        nativeTouch = try c.decodeIfPresent(Bool.self, forKey: .nativeTouch)
         touchInput = try c.decodeIfPresent(TouchInputMode.self, forKey: .touchInput) ?? d.touchInput
         naturalScrolling = try c.decodeIfPresent(Bool.self, forKey: .naturalScrolling) ?? d.naturalScrolling
         scrollSpeed = try number(.scrollSpeed, in: 0.1...10, default: d.scrollSpeed)

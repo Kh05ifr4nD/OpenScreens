@@ -544,9 +544,11 @@ struct SessionControls: View {
             }
         }
 
+        let nativeTouch = session.directTouchDisplayID != nil
+        let trackpad = session.settings.touchInput == .trackpad
         ToolbarButton(
-            session.settings.touchInput == .trackpad ? "Trackpad Mode" : "Touch Mode",
-            systemName: session.settings.touchInput.symbolName
+            trackpad ? "Trackpad Mode" : (nativeTouch ? "Native Touch" : "Touch Mode"),
+            systemName: nativeTouch ? "hand.pinch" : session.settings.touchInput.symbolName
         ) {
             session.update {
                 $0.touchInput = $0.touchInput == .trackpad ? .touch : .trackpad

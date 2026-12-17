@@ -279,6 +279,12 @@ struct ConnectionSettingsForm: View {
                     Text(mode.title).tag(mode)
                 }
             }
+            if kind.isApple && remoteProtocol == .vnc {
+                Toggle(isOn: $settings.usesNativeTouch) {
+                    Text("Use native touch when available")
+                    Text("Requires macOS 27.3 or later and a single display.")
+                }
+            }
             Picker("Three-Finger Swipes", selection: $settings.threeFingerSwipes) {
                 ForEach(ThreeFingerSwipeAction.allCases) { action in
                     Text(action.title).tag(action)

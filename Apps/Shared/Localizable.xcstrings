@@ -3777,6 +3777,16 @@
         }
       }
     },
+    "Native Touch" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "原生触控"
+          }
+        }
+      }
+    },
     "Natural Scrolling" : {
       "localizations" : {
         "zh-Hans" : {
@@ -5323,6 +5333,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "打开时需要你的密码"
+          }
+        }
+      }
+    },
+    "Requires macOS 27.3 or later and a single display." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "需要 macOS 27.3 或更高版本，且仅支持单个显示器。"
           }
         }
       }
@@ -8289,6 +8309,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已上传"
+          }
+        }
+      }
+    },
+    "Use native touch when available" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "可用时使用原生触控"
           }
         }
       }

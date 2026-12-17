@@ -416,6 +416,24 @@ public final class RemoteSession: Identifiable {
             swapsCommandAndControl: settings.swapCommandAndControl && !computer.kind.isApple)
     }
 
+    var directTouchDisplayID: UInt32? {
+        Self.nativeTouchTarget(
+            kind: computer.kind, settings: settings, canSendInput: canSendInput,
+            supportsHID: engine.serverCapabilities?.supportsServerCommand(
+                AppleServerCapabilities.hidReportCommand) == true,
+            displays: engine.remoteDisplays)
+    }
+
+    static func nativeTouchTarget(
+        kind: ComputerKind, settings: ConnectionSettings, canSendInput: Bool,
+        supportsHID: Bool, displays: [VNCRemoteDisplay]
+    ) -> UInt32? {
+        guard kind.isApple, settings.usesNativeTouch, settings.touchInput == .touch,
+              canSendInput, supportsHID,
+              settings.displays == .single, displays.count == 1 else { return nil }
+        return displays.first?.id
+    }
+
     public var canSendInput: Bool {
         isConnected && !settings.observeOnly
     }
@@ -449,6 +467,10 @@ public final class RemoteSession: Identifiable {
             // about to pass through the sizes between the two.
             lastFold = CACurrentMediaTime()
         }
+        #if os(iOS)
+        // The new posture can switch input modes or resize the desktop.
+        canvasBridge.canvas?.cancelFingers()
+        #endif
         devicePosture = posture
         // Only a posture that wants a desktop of another size has anything to
         // ask the remote computer for again. Touch mode and the deck are
@@ -498,6 +520,9 @@ public final class RemoteSession: Identifiable {
     /// The app went into the background, or came back from it.
     func appMovedToBackground(_ inBackground: Bool) {
         guard isAppInBackground != inBackground else { return }
+        #if os(iOS)
+        if inBackground { canvasBridge.canvas?.cancelFingers() }
+        #endif
         isAppInBackground = inBackground
         followSight()
     }
@@ -1168,6 +1193,9 @@ public final class RemoteSession: Identifiable {
             noteUse()
             savePreviewIfWanted()
             // Nothing may stay held on the other side.
+            #if os(iOS)
+            canvasBridge.canvas?.cancelFingers()
+            #endif
             releaseHardwareKeys()
             if settings.lockOnDisconnect, canSendInput, computer.kind.isApple {
                 lock = combination(keysym: Keysym.character("q"), modifiers: [.control, .command])
@@ -1218,6 +1246,9 @@ public final class RemoteSession: Identifiable {
             didRunConnectActions = true
             didConnect()
         case .failed, .disconnected:
+            #if os(iOS)
+            canvasBridge.canvas?.cancelFingers()
+            #endif
             lastStatisticsSample = nil
             statistics = nil
         default:
@@ -1274,6 +1305,13 @@ public final class RemoteSession: Identifiable {
         let old = computer.settings
         guard newSettings != old else { return }
         let wasInForce = settings
+        #if os(iOS)
+        // End any contacts while the session still accepts input.
+        let next = devicePosture.map { newSettings.overlaid(for: $0) } ?? newSettings
+        if next.observeOnly || !next.usesNativeTouch || next.touchInput != .touch || next.displays != .single {
+            canvasBridge.canvas?.cancelFingers()
+        }
+        #endif
         computer.settings = newSettings
         if isSaved, persistsSettings {
             library.update(computer.id) { $0.settings = newSettings }
