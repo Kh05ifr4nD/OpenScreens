@@ -18,6 +18,10 @@ public struct AppleServerCapabilities: Sendable, Equatable {
     public static let displayConfigurationCommand =
         AppleDisplayConfiguration.messageType
 
+    /// Apple Screen Sharing's per-display HID transport. Advertisement alone
+    /// does not imply that the session is eligible for direct touch.
+    public static let hidReportCommand: UInt8 = 0x26
+
     /// Viewer-info command. The server sends pasteboard notices only to
     /// viewers that have described themselves with it.
     public static let viewerInfoCommand: UInt8 = 0x21

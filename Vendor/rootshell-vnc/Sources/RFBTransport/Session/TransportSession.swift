@@ -1446,6 +1446,14 @@ public actor TransportSession {
             ClientMessage.appleTrackpadGesture(gesture).serialize())
     }
 
+    public func sendDirectTouch(_ contact: AppleDirectTouch) async throws {
+        guard let capabilities = appleServerCapabilities,
+              let data = MessageWriter.writeAppleHIDReport(
+                  contact.report, displayID: contact.displayID, capabilities: capabilities)
+        else { return }
+        try await sendClientPayload(data)
+    }
+
     private var supportsApplePreciseInput: Bool {
         Self.shouldUseApplePreciseInput(
             serverVersion: stateMachine.negotiatedVersion,

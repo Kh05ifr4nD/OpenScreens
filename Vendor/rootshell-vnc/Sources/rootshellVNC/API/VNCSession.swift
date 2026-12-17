@@ -1812,7 +1812,7 @@ public final class VNCSession {
                 enqueueInput(event)
             case .pointer(let buttonMask, let x, let y):
                 sendPointerEvent(buttonMask: buttonMask, x: x, y: y)
-            case .scroll, .gesture, .trackpadGesture, .clipboard, .fileTransfer, .clipboardRequest,
+            case .scroll, .gesture, .directTouch, .trackpadGesture, .clipboard, .fileTransfer, .clipboardRequest,
                  .sharedClipboard, .curtain, .keyboardInputSource:
                 assertionFailure("Unexpected event in login password sequence")
             }
@@ -1976,6 +1976,13 @@ public final class VNCSession {
         }
 
         enqueueInput(.gesture(event))
+    }
+
+    public func sendDirectTouch(_ contact: AppleDirectTouch) {
+        guard connectionState.isConnected, transportSession != nil,
+              serverCapabilities?.supportsServerCommand(AppleServerCapabilities.hidReportCommand) == true
+        else { return }
+        enqueueInput(.directTouch(contact))
     }
 
     /// Send a pinch, a turn, a smart zoom or a Look Up as a Mac's own
@@ -4671,6 +4678,8 @@ public final class VNCSession {
                         for: .nanoseconds(Int64(clamping: nanoseconds)))
                 case .scroll(let event):
                     try? await transport.sendScrollEvent(event)
+                case .directTouch(let contact):
+                    try? await transport.sendDirectTouch(contact)
                 case .gesture(let event):
                     try? await transport.sendGestureEvent(event)
                 case .trackpadGesture(let gesture):
@@ -4943,7 +4952,7 @@ public final class VNCSession {
             return .physicalKey(downFlag: downFlag, key: keysym, keyCode: keyCode)
         case .pointer(let buttonMask, let x, let y):
             return .pointer(buttonMask: buttonMask, x: x, y: y)
-        case .pause, .scroll, .gesture, .trackpadGesture, .clipboard, .fileTransfer, .clipboardRequest,
+        case .pause, .scroll, .gesture, .directTouch, .trackpadGesture, .clipboard, .fileTransfer, .clipboardRequest,
              .sharedClipboard, .curtain, .keyboardInputSource:
             return nil
         }

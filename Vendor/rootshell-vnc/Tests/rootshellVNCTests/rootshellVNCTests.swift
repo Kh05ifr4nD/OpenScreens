@@ -3672,6 +3672,19 @@ final class TouchInputHandlerTests: XCTestCase {
         XCTAssertEqual(point.y, y, accuracy: 0.0001, file: file, line: line)
     }
 
+    func testDirectTouchQueuePreservesPressAndLift() {
+        var queue = SessionInputQueue()
+        func sample(_ x: Double, down: Bool = true) -> SessionInputEvent {
+            .directTouch(AppleDirectTouch(displayID: 7, contacts: [
+                .init(id: 0, x: x, y: 0.5, phase: down ? .touching : .lifted)!
+            ])!)
+        }
+        for event in [sample(0), sample(0.1), sample(0.9), sample(1, down: false), sample(0)] {
+            queue.enqueue(event)
+        }
+        XCTAssertEqual(queue.pending, [sample(0), sample(0.9), sample(1, down: false), sample(0)])
+    }
+
     func testInputQueueCoalescesStalePointerPositionsButKeepsRunStart() {
         var queue = SessionInputQueue()
         queue.enqueue(.pointer(buttonMask: 1, x: 10, y: 20))

@@ -7,6 +7,26 @@ public enum MessageWriter: Sendable {
 
     // MARK: - Client → Server messages
 
+    /// Frame an already encoded digitizer report for one server display.
+    /// macOS 27.3 RFBSendHIDReport uses little-endian fields here, unlike
+    /// ordinary RFB. The complete frame must also fit its 16-bit size.
+    public static func writeAppleHIDReport(
+        _ report: Data, displayID: UInt32, capabilities: AppleServerCapabilities
+    ) -> Data? {
+        let command = AppleServerCapabilities.hidReportCommand
+        let headerSize = 20
+        guard capabilities.supportsServerCommand(command), !report.isEmpty,
+              report.count <= Int(UInt16.max) - headerSize else { return nil }
+        var data = Data(count: headerSize)
+        data[0] = command
+        writeUInt16(UInt16(report.count + 16).byteSwapped, into: &data, at: 2)
+        data[4] = 1 // version, followed by eight reserved bytes after the UInt16
+        writeUInt32(displayID.byteSwapped, into: &data, at: 14)
+        writeUInt16(UInt16(report.count).byteSwapped, into: &data, at: 18)
+        data.append(report)
+        return data
+    }
+
     /// Serialize a SetPixelFormat message (type 0).
     ///
     /// Wire layout: [0] [padding×3] [pixel-format×16]  = 20 bytes.
