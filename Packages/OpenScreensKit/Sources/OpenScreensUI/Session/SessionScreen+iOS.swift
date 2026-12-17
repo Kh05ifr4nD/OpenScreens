@@ -208,6 +208,10 @@ struct SessionScreen: View {
                 }
             }
         }
+        // Keep the parent geometry stable too. The canvas handles corner
+        // clearance, and the controls still read the live UIKit safe area.
+        .ignoresSafeArea(.container, edges: bridge.hingePosture == .open || bridge.hingePosture == .halfOpen
+            ? [.top, .horizontal] : [])
     }
 
     /// Picture in Picture as the settings have it, for a connected session.

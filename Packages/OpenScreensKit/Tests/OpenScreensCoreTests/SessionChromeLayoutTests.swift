@@ -35,6 +35,46 @@ struct SessionChromeLayoutTests {
         #expect(layout.controls == .floating)
     }
 
+    @Test func anIslandOverlaysTheInnerDesktopWithoutMovingItsCorners() {
+        let size = CGSize(width: 951, height: 669)
+        for posture in [DevicePosture.open, .halfOpen] {
+            var innerDisplay = InnerDisplayLayout()
+            for safe in [insets(0, 0, 34, 84), insets(0, 0, 34, 0), insets(62, 0, 34, 0),
+                         insets(0, 84, 34, 0), insets(0, 0, 34, 0)] {
+                let layout = SessionChromeLayout(
+                    size: size, safeArea: safe, cornerTop: max(16, safe.top))
+                let resolved = innerDisplay.resolve(layout: layout, size: size, posture: posture)
+                #expect(resolved.pictureInsets == insets(16, 0, 0, 0))
+                #expect(resolved.safeArea == safe)
+            }
+        }
+    }
+
+    @Test func aLargerCornerRegionAloneDoesNotSqueezeTheDesktop() {
+        var innerDisplay = InnerDisplayLayout()
+        let size = CGSize(width: 951, height: 669)
+        let normal = SessionChromeLayout(size: size, safeArea: insets(0, 0, 34, 0), cornerTop: 16)
+        // The charging indicator on an open Duo changes only the corner region.
+        for top: CGFloat in [16, 104 + 1.0 / 3, 119 + 2.0 / 3, 16] {
+            let layout = SessionChromeLayout(size: size, safeArea: insets(0, 0, 34, 0), cornerTop: top)
+            #expect(innerDisplay.resolve(layout: layout, size: size, posture: .open) == normal)
+        }
+    }
+
+    @Test func aFoldOrRotationDoesNotReuseThePreviousCornerClearance() {
+        var innerDisplay = InnerDisplayLayout()
+        let wide = CGSize(width: 951, height: 669)
+        let tall = CGSize(width: 669, height: 951)
+        let inner = SessionChromeLayout(size: wide, safeArea: .zero, cornerTop: 16)
+        let island = SessionChromeLayout(size: tall, safeArea: insets(62, 0, 34, 0), cornerTop: 62)
+        #expect(innerDisplay.resolve(layout: inner, size: wide, posture: .open) == inner)
+        #expect(innerDisplay.resolve(layout: island, size: tall, posture: .open).pictureInsets == .zero)
+        for posture in [DevicePosture.folded, nil] {
+            #expect(innerDisplay.resolve(layout: inner, size: wide, posture: .open) == inner)
+            #expect(innerDisplay.resolve(layout: island, size: tall, posture: posture) == island)
+        }
+    }
+
     @Test func thePictureStartsBelowWhatTheScreensCornersCutInto() {
         // An iPhone Duo's inner display: nothing in the way at the top, but
         // corners that would take the Apple menu and the clock.

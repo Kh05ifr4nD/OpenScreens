@@ -79,6 +79,8 @@ public final class RemoteCanvasView: UIView {
     /// Tells the SwiftUI layer when the on-screen keyboard is shown or hidden.
     var onKeyboardVisibilityChange: ((Bool) -> Void)?
 
+    private var innerDisplayLayout = InnerDisplayLayout()
+
     /// Keeps two layouts of the screen from replacing each other without
     /// end. See ``publish(_:)``.
     private var layoutGuard = FlipFlopGuard<SessionChromeLayout>()
@@ -206,10 +208,13 @@ public final class RemoteCanvasView: UIView {
         if session.viewport.backingScale != scale {
             session.viewport.backingScale = scale
         }
-        publish(chromeLayout())
+        let measured = innerDisplayLayout.resolve(
+            layout: chromeLayout(), size: bounds.size,
+            posture: isOnExternalDisplay ? nil : session.canvasBridge.hingePosture)
+        publish(measured)
         // What was given out, which while two layouts are undoing each
         // other is not the one just worked out.
-        let layout = session.canvasBridge.chromeLayout ?? chromeLayout()
+        let layout = session.canvasBridge.chromeLayout ?? measured
         var insets = layout.pictureInsets
         if session.canvasBridge.deckIsLaptop {
             // Set down like a laptop, the half under the fold is the
@@ -553,11 +558,12 @@ public final class RemoteCanvasView: UIView {
             let posture = hinge.map { _ in
                 DevicePosture.resolve(hingeIsClosed: isClosed, hingeIsLaptopLike: isHalfOpen)
             }
+            let postureChanged = bridge.hingePosture != posture
             bridge.hingePosture = posture
             self.session.devicePostureChanged(to: posture)
             // A hinge reports every small movement of a device held in the
             // hand. Only a change of posture is anything to act on.
-            guard bridge.hingeIsPartiallyOpen != isHalfOpen
+            guard postureChanged || bridge.hingeIsPartiallyOpen != isHalfOpen
                 || bridge.hingeIsClosed != isClosed else { return }
             bridge.hingeIsPartiallyOpen = isHalfOpen
             bridge.hingeIsClosed = isClosed

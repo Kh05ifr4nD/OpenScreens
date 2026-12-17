@@ -101,6 +101,39 @@ public struct SessionChromeLayout: Equatable, Sendable {
     }
 }
 
+/// Keep the picture, toolbar and handle on the same edge when the Dynamic
+/// Island appears on the inner display. Remember the rounded corners for
+/// the current size while the indicator obscures their measurement.
+public struct InnerDisplayLayout {
+    private var innerSize: CGSize?
+    private var cornerTop: CGFloat = 0
+
+    public init() {}
+
+    public mutating func resolve(
+        layout: SessionChromeLayout, size: CGSize, posture: DevicePosture?
+    ) -> SessionChromeLayout {
+        guard posture == .open || posture == .halfOpen else {
+            innerSize = nil
+            return layout
+        }
+        if innerSize != size {
+            innerSize = size
+            cornerTop = 0
+        }
+        let safe = layout.safeArea
+        // The corner-adapted region can grow even when the ordinary
+        // safe area stays at zero. A housing-sized inset is not a corner.
+        if safe.top == 0,
+           layout.pictureInsets.top < SessionChromeLayout.shallowestHousing {
+            cornerTop = layout.pictureInsets.top
+        }
+        var result = layout
+        result.pictureInsets = Viewport.Insets(top: cornerTop, left: 0, bottom: 0, right: 0)
+        return result
+    }
+}
+
 /// How a folding device is being held.
 public enum HingePosture {
     /// Whether a hinge is open the way a laptop's is, with one half of the
