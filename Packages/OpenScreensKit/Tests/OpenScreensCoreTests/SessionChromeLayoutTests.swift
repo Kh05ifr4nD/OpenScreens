@@ -143,6 +143,25 @@ struct SessionChromeLayoutTests {
         #expect(layout.pictureInsets == insets(0, 0, 0, 84))
     }
 
+    @Test func uprightCoverUsesTheTopEdgeWhenControlsAreBesideTheDesktop() {
+        let size = CGSize(width: 466, height: 678)
+        let safe = insets(0, 0, 34, 84)
+        let layout = SessionChromeLayout(
+            size: size, safeArea: safe, cornerTop: 17.5, isUprightCover: true)
+        #expect(layout.pictureInsets == insets(0, 0, 0, 84))
+        #expect(layout.controls == .strip(CGRect(x: 382, y: 0, width: 84, height: 678)))
+        #expect(layout.safeArea == safe)
+
+        let floating = SessionChromeLayout(
+            size: size, safeArea: insets(0, 0, 34, 0), cornerTop: 17.5, isUprightCover: true)
+        #expect(floating.controls == .floating)
+        #expect(floating.pictureInsets.top == 17.5)
+
+        let housing = SessionChromeLayout(
+            size: size, safeArea: insets(62, 0, 34, 84), cornerTop: 62, isUprightCover: true)
+        #expect(housing.pictureInsets.top == 62)
+    }
+
     @Test func aStripOnTheLeftIsFoundToo() {
         let layout = SessionChromeLayout(size: CGSize(width: 466, height: 678), safeArea: insets(0, 84, 34, 0))
         #expect(layout.controls == .strip(CGRect(x: 0, y: 0, width: 84, height: 678)))

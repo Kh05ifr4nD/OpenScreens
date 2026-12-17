@@ -53,11 +53,14 @@ public struct SessionChromeLayout: Equatable, Sendable {
     ///   - sensorSide: The side the sensor housing is on when the screen is
     ///     on its side, if that is known. The system keeps both sides clear
     ///     then, and only one of them has something in it.
+    ///   - isUprightCover: Whether the folded phone is showing the session
+    ///     on its cover display in the normal portrait orientation.
     public init(
         size: CGSize,
         safeArea: Viewport.Insets,
         cornerTop: CGFloat = 0,
-        sensorSide: Side? = nil
+        sensorSide: Side? = nil,
+        isUprightCover: Bool = false
     ) {
         self.safeArea = safeArea
         // The home indicator hides itself during a session, and nothing else
@@ -98,6 +101,11 @@ public struct SessionChromeLayout: Equatable, Sendable {
             }
         }
         controls = strip.map(ControlsPlacement.strip) ?? .floating
+        // On the upright cover the controls sit beside the desktop. Let the
+        // picture reach the top when only the rounded corners inset it.
+        if isUprightCover, strip != nil, safeArea.top == 0 {
+            pictureInsets.top = 0
+        }
     }
 }
 

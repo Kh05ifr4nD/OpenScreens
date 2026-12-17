@@ -270,7 +270,8 @@ public final class RemoteCanvasView: UIView {
         // status bar manager for the bar's frame from here made it apply a
         // pending change of the bar there and then, in the middle of this
         // layout, and lay the whole window out again.
-        let sensorSide: SessionChromeLayout.Side? = switch window?.windowScene?.effectiveGeometry.interfaceOrientation {
+        let orientation = window?.windowScene?.effectiveGeometry.interfaceOrientation
+        let sensorSide: SessionChromeLayout.Side? = switch orientation {
         // Named for where the home indicator is; the sensors are opposite.
         case .landscapeRight: .left
         case .landscapeLeft: .right
@@ -286,7 +287,9 @@ public final class RemoteCanvasView: UIView {
             // What the system keeps clear so as to stay out of the screen's
             // rounded corners by moving down rather than in from the sides.
             cornerTop: edgeInsets(for: .safeArea(cornerAdaptation: .vertical)).top,
-            sensorSide: sensorSide)
+            sensorSide: sensorSide,
+            isUprightCover: orientation == .portrait && !isOnExternalDisplay
+                && session.canvasBridge.hingePosture == .folded)
     }
 
     private func applyLayout() {
