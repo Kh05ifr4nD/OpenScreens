@@ -93,17 +93,21 @@ public struct SessionChromeLayout: Equatable, Sendable {
     ///   - cornerTop: How far from the top the system would start content
     ///     that the screen's rounded corners must not cut into; no more
     ///     than the safe area's own top where that already clears them.
+    ///   - cornerBottom: The lower edge of the same corner-adapted safe area.
     ///   - sensorSide: The side the sensor housing is on when the screen is
     ///     on its side, if that is known. The system keeps both sides clear
     ///     then, and only one of them has something in it.
     ///   - isUprightCover: Whether the folded phone is showing the session
     ///     on its cover display in the normal portrait orientation.
+    ///   - coverOcclusions: Reserved regions on the folded cover display.
     public init(
         size: CGSize,
         safeArea: Viewport.Insets,
         cornerTop: CGFloat = 0,
+        cornerBottom: CGFloat = 0,
         sensorSide: Side? = nil,
-        isUprightCover: Bool = false
+        isUprightCover: Bool = false,
+        coverOcclusions: [CGRect] = []
     ) {
         self.safeArea = safeArea
         // The home indicator hides itself during a session, and nothing else
@@ -148,6 +152,15 @@ public struct SessionChromeLayout: Equatable, Sendable {
         // picture reach the top when only the rounded corners inset it.
         if isUprightCover, strip != nil, safeArea.top == 0 {
             pictureInsets.top = 0
+        } else if size.width > size.height, let strip, safeArea.top == 0,
+                  corners < Self.shallowestHousing,
+                  coverOcclusions.contains(where: { $0.intersects(strip) && $0.minY >= strip.midY }) {
+            // The cover has different radii at the two ends. When the home
+            // indicator masks the lower corner measurement, use the Duo's
+            // camera-end clearance in the opposite orientation.
+            let coverCorner: CGFloat = 17.5
+            pictureInsets.top = 0
+            pictureInsets.bottom = cornerBottom > safeArea.bottom ? cornerBottom : coverCorner
         }
     }
 }

@@ -153,6 +153,27 @@ struct SessionChromeLayoutTests {
         #expect(SessionChromeLayout.toolbarRowHeight(height: 300, count: 9) == 38)
     }
 
+    @Test func foldedLandscapeCornerClearanceFollowsTheCameraEnd() {
+        let size = CGSize(width: 678, height: 466)
+        let safe = insets(0, 0, 34, 84)
+        let bottom = CGRect(x: 606, y: 376, width: 60, height: 90)
+        let top = CGRect(x: 12, y: 0, width: 60, height: 90)
+        let down = SessionChromeLayout(size: size, safeArea: safe, cornerTop: 2,
+                                       cornerBottom: 34, coverOcclusions: [bottom])
+        #expect(down.pictureInsets == insets(0, 0, 17.5, 84))
+        #expect(down.controls == SessionChromeLayout(size: size, safeArea: safe).controls)
+        let up = SessionChromeLayout(size: size, safeArea: insets(0, 84, 34, 0), cornerTop: 17.5,
+                                     coverOcclusions: [top])
+        #expect(up.pictureInsets == insets(17.5, 84, 0, 0))
+        #expect(down.pictureInsets.bottom == up.pictureInsets.top)
+        let measured = SessionChromeLayout(size: size, safeArea: insets(0, 0, 0, 84),
+                                           cornerTop: 0, cornerBottom: 18, coverOcclusions: [bottom])
+        #expect(measured.pictureInsets == insets(0, 0, 18, 84))
+        let housing = SessionChromeLayout(size: size, safeArea: insets(62, 0, 34, 84),
+                                          cornerTop: 62, coverOcclusions: [bottom])
+        #expect(housing.pictureInsets == insets(62, 0, 0, 84))
+    }
+
     @Test func cameraMovesTheToolbarInBothFoldedLandscapeOrientations() {
         let left = CGRect(x: 0, y: 0, width: 84, height: 466)
         let right = CGRect(x: 594, y: 0, width: 84, height: 466)

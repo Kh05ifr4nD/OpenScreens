@@ -277,6 +277,14 @@ public final class RemoteCanvasView: UIView {
         case .landscapeLeft: .right
         default: nil
         }
+        let isCover = !isOnExternalDisplay && session.canvasBridge.hingePosture == .folded
+        let occlusions: [CGRect]
+        if #available(iOS 27.1, *), isCover, bounds.width > bounds.height {
+            occlusions = reservedRegions(kind: .occlusion).map(\.frame)
+        } else {
+            occlusions = []
+        }
+        let corners = edgeInsets(for: .safeArea(cornerAdaptation: .vertical))
         return SessionChromeLayout(
             size: bounds.size,
             safeArea: Viewport.Insets(
@@ -284,12 +292,11 @@ public final class RemoteCanvasView: UIView {
                 left: safeAreaInsets.left,
                 bottom: safeAreaInsets.bottom,
                 right: safeAreaInsets.right),
-            // What the system keeps clear so as to stay out of the screen's
-            // rounded corners by moving down rather than in from the sides.
-            cornerTop: edgeInsets(for: .safeArea(cornerAdaptation: .vertical)).top,
+            cornerTop: corners.top,
+            cornerBottom: corners.bottom,
             sensorSide: sensorSide,
-            isUprightCover: orientation == .portrait && !isOnExternalDisplay
-                && session.canvasBridge.hingePosture == .folded)
+            isUprightCover: orientation == .portrait && isCover,
+            coverOcclusions: occlusions)
     }
 
     private func applyLayout() {
