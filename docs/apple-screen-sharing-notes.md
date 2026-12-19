@@ -333,6 +333,28 @@ what `screensharingd` reads from it; the form itself was not seen on the
 wire. The server logs the user in without them, so it was not needed and
 was not tried.
 
+## Direct touch (macOS 27.3 and later)
+
+macOS 27.3 advertises client command `0x26` (`RFBSendHIDReport`) in the
+`ServerInit` capability bitmap. Unlike ordinary RFB messages, its framing
+fields are little-endian:
+
+```
+26 00                     type and padding
+<size: u16 LE>            report length + 16
+01 00                     version (1)
+<8 zero bytes>            reserved
+<displayID: u32 LE>       target display identifier
+<reportLength: u16 LE>    58 for digitizer report 9
+<report>                  UniversalHID digitizer report 9 (58 bytes)
+```
+
+Report 9 carries up to five contacts (`[9, count, 5]` followed by five
+5-byte contact slots with normalized 16-bit little-endian coordinates and a
+trailing cancellation bitmap). Wire layout was cross-checked against
+Marionette's protocol notes and verified against macOS 27.3 on a physical
+iPhone Duo in #41.
+
 ## What this means for a viewer
 
 Sending characters makes typing independent of the two layouts and costs

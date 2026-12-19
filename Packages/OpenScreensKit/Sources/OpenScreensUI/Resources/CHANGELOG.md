@@ -3,6 +3,68 @@
 Notable changes to OpenScreens. Versions follow
 [Semantic Versioning](https://semver.org).
 
+## 1.7.0
+
+- **Runs on macOS 15 (Sequoia) as well.** OpenScreens now runs on macOS 15
+  and later while keeping Liquid Glass, toolbar spacers and Observation
+  streams on macOS 26 and newer, with frosted materials and
+  `withObservationTracking` on macOS 15. Contributed by HaiTang-8 in #42,
+  with the remaining macOS 26 glass buttons updated alongside. Built and
+  tested against the macOS 15 deployment target; not yet tried on a Mac
+  running Sequoia itself.
+- **Native touch on Macs running macOS 27.3 or later.** On iPhone and iPad,
+  Touch mode in a single-display session with a Mac running macOS 27.3 or
+  later now sends finger input directly to the Mac as multitouch reports
+  (`0x26`), so swipes and gestures work natively in Mac apps. The toolbar
+  icon changes to a pinch hand while native touch is active; older Macs and
+  multi-display sessions keep the existing touch controls, and a computer's
+  settings have **Use native touch when available** to turn it off.
+  Contributed by MohammadAG in #41 and tried on a physical iPhone Duo
+  against macOS 27.3.
+- **Fitted Mac desktops open at the right size from the start.** In High
+  Performance with the desktop sized to fit, OpenScreens now waits briefly
+  for the first canvas measurement and sends the virtual display size
+  before streaming begins on Macs that support virtual displays, avoiding
+  the letterboxed frame and resize just after connecting. Contributed by
+  MohammadAG in #39.
+- **Better desktop and toolbar layout on iPhone Duo.** Keeps the inner
+  desktop and controls steady when the Dynamic Island appears, lets the
+  desktop reach the top edge of the upright cover display when the controls
+  sit to the side, and keeps the folded landscape toolbar clear of the
+  camera while clearing the rounded corners at the camera end. Contributed
+  by MohammadAG in #40 and tried on a physical iPhone Duo.
+- **High Performance video packets stay in order across overlapping gaps.**
+  When two RTP gaps overlapped on a stream, the reorder buffer could
+  release a newer pair of packets ahead of an older one even with no packet
+  loss, disrupting HEVC decoding and leaving parts of the screen unreadable.
+  A single video band now drains in sequence as each gap closes, and
+  compound streams keep earlier fragments of a repaired band ahead of its
+  repair. Contributed by GuiNah in #38 for #37.
+- **Session tabs on the Mac.** OpenScreens enables macOS's native window
+  tabs for session windows, so **Window > Merge All Windows**, **Show Tab
+  Bar**, dragging tabs between windows and `⌘⇧[` / `⌘⇧]` all work across
+  open sessions while leaving the library and file windows on their own.
+  Switching tabs keeps every session connected. Turn on **Open New Sessions
+  in Tabs** under **Settings > General** to open each new session as a tab
+  in an existing session window. This follows chris-20's #36.
+- **Tags per group, card and list tags, and more ways to sort.** Groups can
+  now own tags (**Group Tags…** in a group's menu, or **Only in [Group]**
+  when adding a new tag) that appear only inside that group while global
+  tags stay for what spans groups. Tags now appear on each card in the grid
+  and in the list view, and can be added or removed from a computer's
+  context menu. **View Options** adds sorting by **Address** and
+  **Protocol**, drag-and-drop manual reordering in the grid (synced through
+  iCloud like the rest of the library), **Group by Tag** with collapsible
+  sections, and a **Compact** card size for larger libraries. This follows
+  chris-20's #33.
+- **An optional local MCP server for the library.** Off by default under
+  **Settings > General** on the Mac. Turned on, it listens on `127.0.0.1`
+  only (rejecting non-loopback `Host` and `Origin` headers) so local tools
+  can list and search computers with their groups and tags, list groups,
+  open a session, and add or edit entries. Passwords never leave
+  OpenScreens, and requests are refused while the app is locked. This
+  follows chris-20's #35.
+
 ## 1.6.6
 
 - **⌘Tab and ⌘Space on the remote computer.** Send System Shortcuts sends

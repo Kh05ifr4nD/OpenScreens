@@ -361,9 +361,11 @@ to the same Macs. What OpenScreens adds:
   decide? Send key positions instead, as Apple's client does.
 - Keystrokes to a Mac are encrypted, even in a session whose picture is not.
 - On iPhone and iPad: touch the thing you want to click, or use the screen as
-  a trackpad. Two-finger scrolling with momentum, pinch to zoom, right-click
-  and drag gestures, a key bar for modifiers, arrows and function keys, and
-  full support for hardware keyboards, trackpads, mice and Apple Pencil.
+  a trackpad. Against a Mac running macOS 27.3 or later, Touch mode sends
+  multitouch input natively to the Mac. Two-finger scrolling with momentum,
+  pinch to zoom, right-click and drag gestures, a key bar for modifiers,
+  arrows and function keys, and full support for hardware keyboards,
+  trackpads, mice and Apple Pencil.
 - **A Mac's trackpad gestures, as a Mac's.** On the trackpad under the
   picture, a pinch, a turn and a three-finger tap reach the Mac as its own
   pinch to zoom, rotate and Look Up:
@@ -392,12 +394,17 @@ to the same Macs. What OpenScreens adds:
   key. A server's key is shown before it is trusted, and a changed key stops
   the connection.
 - **Wake-on-LAN** wakes a sleeping computer first (from the Mac app).
-- `vnc://` links, a menu bar item on the Mac, and actions for Shortcuts.
+- `vnc://` links, a menu bar item on the Mac, actions for Shortcuts, and an
+  optional localhost-only MCP server for listing, searching, editing
+  computers and opening sessions from other local tools (passwords never
+  leave the app).
 
 **Your library**
 
-- Groups, tags, favourites, recents and search, as a grid of screen previews
-  or a list.
+- Groups, global and per-group tags shown on cards and in the list,
+  favourites, recents, search, sorting by manual order, name, last
+  connected, address, protocol or kind, collapsible tag sections and
+  compact cards.
 - **iCloud sync** keeps it the same on every device. Passwords stay in your
   keychain and never go into the library file, iCloud's copy of it or a
   backup.
@@ -406,6 +413,8 @@ to the same Macs. What OpenScreens adds:
 
 **While connected**
 
+- **Session tabs on the Mac.** Gather several open sessions into one window
+  with native macOS window tabs, or open new sessions as tabs automatically.
 - Shared clipboard. Curtain mode, which blanks the remote Mac's own screen
   while you work. Observe only. Lock the remote Mac when you disconnect.
 - **A Mac someone else is using** asks, as Apple's Screen Sharing does,
