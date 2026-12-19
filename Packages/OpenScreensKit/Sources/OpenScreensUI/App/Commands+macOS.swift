@@ -96,6 +96,22 @@ struct SessionCommands: Commands {
             }
         }
 
+        CommandGroup(after: .windowArrangement) {
+            Section {
+                Button("Previous Session Tab") {
+                    NSApp.keyWindow?.selectPreviousTab(nil)
+                }
+                .keyboardShortcut("[", modifiers: [.command, .shift])
+                .disabled(session == nil)
+
+                Button("Next Session Tab") {
+                    NSApp.keyWindow?.selectNextTab(nil)
+                }
+                .keyboardShortcut("]", modifiers: [.command, .shift])
+                .disabled(session == nil)
+            }
+        }
+
         CommandMenu("Remote") {
             Section {
                 Button("Send Clipboard") {

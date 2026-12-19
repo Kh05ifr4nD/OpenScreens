@@ -17,11 +17,15 @@ public struct OpenScreensScenes: Scene {
 
     public init(model: AppModel) {
         self.model = model
+        // Let AppKit offer Show Tab Bar, Merge All Windows and tab dragging
+        // for session windows. Non-session windows opt out individually.
+        NSWindow.allowsAutomaticWindowTabbing = true
     }
 
     public var body: some Scene {
         Window("OpenScreens", id: WindowID.library) {
             LibraryView()
+                .disallowsWindowTabbing()
                 .updateNotices()
                 .appLock()
                 .environment(model)
@@ -63,6 +67,7 @@ public struct OpenScreensScenes: Scene {
         WindowGroup("Files", id: WindowID.files, for: Computer.self) { $computer in
             if let computer {
                 FileBrowserView(computer: computer)
+                    .disallowsWindowTabbing()
                     .appLock()
                     .environment(model)
                     .frame(minWidth: 520, minHeight: 360)
@@ -168,7 +173,12 @@ struct SessionWindow: View {
                 model.settings.alwaysShowsToolbarInFullScreen ? .visible : .onHover)
             .focusedSceneValue(\.activeSession, session)
             .frame(minWidth: 480, minHeight: 320)
-            .onDisappear {
+            // Close the session only when the window itself closes, never when
+            // switching to another tab in the same window.
+            .sessionWindowTabbing(
+                opensInTabs: model.settings.opensSessionsInTabs,
+                tabToolTip: session.computer.displayAddress
+            ) {
                 model.sessions.close(session)
             }
             .onReceive(NotificationCenter.default.publisher(

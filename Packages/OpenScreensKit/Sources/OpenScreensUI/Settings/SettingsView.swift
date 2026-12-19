@@ -128,6 +128,9 @@ struct GeneralSettingsPane: View {
             }
 
             Section {
+                #if os(macOS)
+                Toggle("Open New Sessions in Tabs", isOn: $settings.opensSessionsInTabs)
+                #endif
                 Toggle("Keep This Device Awake While Connected", isOn: $settings.keepsDisplayAwake)
                 Toggle("Ask Before Disconnecting", isOn: $settings.confirmsDisconnect)
                 Toggle("Show Connection Statistics", isOn: $settings.showsStatisticsOverlay)

@@ -34,6 +34,7 @@ private struct Preferences: Equatable {
     var savesSessionPreviews: Bool
     var showsStatisticsOverlay: Bool
     var alwaysShowsToolbarInFullScreen: Bool
+    var opensSessionsInTabs: Bool
     var keepsDisplayAwake: Bool
     var confirmsDisconnect: Bool
     var hapticFeedback: Bool
@@ -56,6 +57,7 @@ private struct Preferences: Equatable {
         savesSessionPreviews = settings.savesSessionPreviews
         showsStatisticsOverlay = settings.showsStatisticsOverlay
         alwaysShowsToolbarInFullScreen = settings.alwaysShowsToolbarInFullScreen
+        opensSessionsInTabs = settings.opensSessionsInTabs
         keepsDisplayAwake = settings.keepsDisplayAwake
         confirmsDisconnect = settings.confirmsDisconnect
         hapticFeedback = settings.hapticFeedback
@@ -91,6 +93,7 @@ struct AppSettingsTests {
         settings.savesSessionPreviews = false
         settings.showsStatisticsOverlay = true
         settings.alwaysShowsToolbarInFullScreen = true
+        settings.opensSessionsInTabs = true
         settings.keepsDisplayAwake = false
         settings.confirmsDisconnect = true
         settings.hapticFeedback = false
@@ -120,6 +123,7 @@ struct AppSettingsTests {
         #expect(!settings.showsStatisticsOverlay)
         // Full screen is the remote screen's, all of it, until asked otherwise.
         #expect(!settings.alwaysShowsToolbarInFullScreen)
+        #expect(!settings.opensSessionsInTabs)
         #expect(settings.keepsDisplayAwake)
         #expect(!settings.confirmsDisconnect)
         #expect(settings.hapticFeedback)
@@ -152,6 +156,7 @@ struct AppSettingsTests {
         #expect(changed.savesSessionPreviews != untouched.savesSessionPreviews)
         #expect(changed.showsStatisticsOverlay != untouched.showsStatisticsOverlay)
         #expect(changed.alwaysShowsToolbarInFullScreen != untouched.alwaysShowsToolbarInFullScreen)
+        #expect(changed.opensSessionsInTabs != untouched.opensSessionsInTabs)
         #expect(changed.keepsDisplayAwake != untouched.keepsDisplayAwake)
         #expect(changed.confirmsDisconnect != untouched.confirmsDisconnect)
         #expect(changed.hapticFeedback != untouched.hapticFeedback)
@@ -283,6 +288,7 @@ struct AppSettingsTests {
         #expect(stored.object(forKey: "savesSessionPreviews") as? Bool == false)
         #expect(stored.object(forKey: "showsStatisticsOverlay") as? Bool == true)
         #expect(stored.object(forKey: "alwaysShowsToolbarInFullScreen") as? Bool == true)
+        #expect(stored.object(forKey: "opensSessionsInTabs") as? Bool == true)
         #expect(stored.object(forKey: "keepsDisplayAwake") as? Bool == false)
         #expect(stored.object(forKey: "confirmsDisconnect") as? Bool == true)
         #expect(stored.object(forKey: "hapticFeedback") as? Bool == false)

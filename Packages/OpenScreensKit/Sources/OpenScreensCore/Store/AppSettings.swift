@@ -46,6 +46,12 @@ public final class AppSettings {
         didSet { defaults.set(alwaysShowsToolbarInFullScreen, forKey: Key.alwaysShowsToolbarInFullScreen) }
     }
 
+    /// Open each new session as a tab in an existing session window on the Mac
+    /// rather than in a window of its own.
+    public var opensSessionsInTabs: Bool {
+        didSet { defaults.set(opensSessionsInTabs, forKey: Key.opensSessionsInTabs) }
+    }
+
     /// Keep this device awake while a session is open.
     public var keepsDisplayAwake: Bool {
         didSet { defaults.set(keepsDisplayAwake, forKey: Key.keepsAwake) }
@@ -140,6 +146,7 @@ public final class AppSettings {
         savesSessionPreviews = defaults.object(forKey: Key.savesPreviews) as? Bool ?? true
         showsStatisticsOverlay = defaults.bool(forKey: Key.showsStatistics)
         alwaysShowsToolbarInFullScreen = defaults.bool(forKey: Key.alwaysShowsToolbarInFullScreen)
+        opensSessionsInTabs = defaults.bool(forKey: Key.opensSessionsInTabs)
         keepsDisplayAwake = defaults.object(forKey: Key.keepsAwake) as? Bool ?? true
         confirmsDisconnect = defaults.bool(forKey: Key.confirmsDisconnect)
         hapticFeedback = defaults.object(forKey: Key.haptics) as? Bool ?? true
@@ -171,6 +178,7 @@ public final class AppSettings {
         savesSessionPreviews = fresh.savesSessionPreviews
         showsStatisticsOverlay = fresh.showsStatisticsOverlay
         alwaysShowsToolbarInFullScreen = fresh.alwaysShowsToolbarInFullScreen
+        opensSessionsInTabs = fresh.opensSessionsInTabs
         keepsDisplayAwake = fresh.keepsDisplayAwake
         confirmsDisconnect = fresh.confirmsDisconnect
         hapticFeedback = fresh.hapticFeedback
@@ -202,6 +210,7 @@ public final class AppSettings {
         static let savesPreviews = "savesSessionPreviews"
         static let showsStatistics = "showsStatisticsOverlay"
         static let alwaysShowsToolbarInFullScreen = "alwaysShowsToolbarInFullScreen"
+        static let opensSessionsInTabs = "opensSessionsInTabs"
         static let keepsAwake = "keepsDisplayAwake"
         static let confirmsDisconnect = "confirmsDisconnect"
         static let haptics = "hapticFeedback"
@@ -222,7 +231,7 @@ public final class AppSettings {
 
         static let all = [
             defaultConnection, libraryLayout, librarySort, showsNearby, savesPreviews,
-            showsStatistics, alwaysShowsToolbarInFullScreen, keepsAwake, confirmsDisconnect, haptics, toolbarItems,
+            showsStatistics, alwaysShowsToolbarInFullScreen, opensSessionsInTabs, keepsAwake, confirmsDisconnect, haptics, toolbarItems,
             customShortcuts, requiresAuthentication, syncsWithICloud, tailscaleEnabled,
             tailnet, hidesOfflineTailscale, menuBarItem, controlsEdge, keepsControlsVisible,
         ]
