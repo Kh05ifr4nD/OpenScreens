@@ -220,14 +220,14 @@ struct SessionChoiceCard: View {
                 Button(action: onLogIn) {
                     Text("Log In as Yourself").frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.glassProminent)
+                .glassProminentButtonStyle()
                 .keyboardShortcut(.defaultAction)
                 Button(action: onShare) {
                     Text(shareTitle).frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.glass)
+                .glassButtonStyle()
                 Button("Cancel", role: .cancel, action: onCancel)
-                    .buttonStyle(.glass)
+                    .glassButtonStyle()
                     .keyboardShortcut(.cancelAction)
             }
             .controlSize(.large)
@@ -284,11 +284,11 @@ struct LoginWindowCard: View {
                 Button(action: onDecline) {
                     Text("Not Now").frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.glass)
+                .glassButtonStyle()
                 Button(action: onLogIn) {
                     Text("Log In").frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.glassProminent)
+                .glassProminentButtonStyle()
             }
             .controlSize(.large)
         }
