@@ -29,6 +29,8 @@ private final class ThrowawayDefaults {
 private struct Preferences: Equatable {
     var defaultConnection: ConnectionSettings
     var libraryLayout: LibraryLayout
+    var libraryCardSize: LibraryCardSize
+    var groupsLibraryByTag: Bool
     var librarySort: LibrarySort
     var showsNearbyComputers: Bool
     var savesSessionPreviews: Bool
@@ -52,6 +54,8 @@ private struct Preferences: Equatable {
     init(_ settings: AppSettings) {
         defaultConnection = settings.defaultConnection
         libraryLayout = settings.libraryLayout
+        libraryCardSize = settings.libraryCardSize
+        groupsLibraryByTag = settings.groupsLibraryByTag
         librarySort = settings.librarySort
         showsNearbyComputers = settings.showsNearbyComputers
         savesSessionPreviews = settings.savesSessionPreviews
@@ -88,6 +92,8 @@ struct AppSettingsTests {
         connection.sharedClipboard = false
         settings.defaultConnection = connection
         settings.libraryLayout = .list
+        settings.libraryCardSize = .compact
+        settings.groupsLibraryByTag = true
         settings.librarySort = .lastConnected
         settings.showsNearbyComputers = false
         settings.savesSessionPreviews = false
@@ -117,6 +123,8 @@ struct AppSettingsTests {
 
         #expect(settings.defaultConnection == ConnectionSettings())
         #expect(settings.libraryLayout == .grid)
+        #expect(settings.libraryCardSize == .regular)
+        #expect(!settings.groupsLibraryByTag)
         #expect(settings.librarySort == .manual)
         #expect(settings.showsNearbyComputers)
         #expect(settings.savesSessionPreviews)
@@ -151,6 +159,8 @@ struct AppSettingsTests {
         // Every field really did move away from its default…
         #expect(changed.defaultConnection != untouched.defaultConnection)
         #expect(changed.libraryLayout != untouched.libraryLayout)
+        #expect(changed.libraryCardSize != untouched.libraryCardSize)
+        #expect(changed.groupsLibraryByTag != untouched.groupsLibraryByTag)
         #expect(changed.librarySort != untouched.librarySort)
         #expect(changed.showsNearbyComputers != untouched.showsNearbyComputers)
         #expect(changed.savesSessionPreviews != untouched.savesSessionPreviews)
@@ -259,6 +269,7 @@ struct AppSettingsTests {
         let scratch = try ThrowawayDefaults()
         let stored = scratch.defaults
         stored.set("carousel", forKey: "libraryLayout")
+        stored.set("giant", forKey: "libraryCardSize")
         stored.set("popularity", forKey: "librarySort")
         stored.set(["keyboard", "teleporter", "files"], forKey: "toolbarItems")
         stored.set(Data("not json".utf8), forKey: "defaultConnection")
@@ -268,6 +279,7 @@ struct AppSettingsTests {
         let settings = AppSettings(defaults: stored)
 
         #expect(settings.libraryLayout == .grid)
+        #expect(settings.libraryCardSize == .regular)
         #expect(settings.librarySort == .manual)
         // Buttons this version has are kept, in order; the rest are dropped.
         #expect(settings.toolbarItems == [.keyboard, .files])
@@ -283,6 +295,8 @@ struct AppSettingsTests {
         let stored = scratch.defaults
 
         #expect(stored.string(forKey: "libraryLayout") == "list")
+        #expect(stored.string(forKey: "libraryCardSize") == "compact")
+        #expect(stored.object(forKey: "groupsLibraryByTag") as? Bool == true)
         #expect(stored.string(forKey: "librarySort") == "lastConnected")
         #expect(stored.object(forKey: "showsNearbyComputers") as? Bool == false)
         #expect(stored.object(forKey: "savesSessionPreviews") as? Bool == false)
@@ -313,13 +327,16 @@ struct LibraryPresentationTests {
     private func computer(
         _ name: String,
         host: String = "host.local",
+        port: Int = Computer.defaultPort,
         kind: ComputerKind = .mac,
+        remoteProtocol: ScreenSharingProtocol = .vnc,
+        tags: [String] = [],
         lastConnected: TimeInterval? = nil,
         sortIndex: Int = 0
     ) -> Computer {
         Computer(
-            name: name, host: host, kind: kind,
-            lastConnectedAt: lastConnected.map(stamp.addingTimeInterval), sortIndex: sortIndex)
+            name: name, host: host, port: port, kind: kind, remoteProtocol: remoteProtocol,
+            tags: tags, lastConnectedAt: lastConnected.map(stamp.addingTimeInterval), sortIndex: sortIndex)
     }
 
     @Test func manualOrderFollowsTheSortIndex() {
@@ -360,9 +377,48 @@ struct LibraryPresentationTests {
         #expect(sorted.map(\.name) == ["Alpha", "Alpha", "Beta", "Delta", "Gamma", "Zed"])
     }
 
+    @Test func addressOrderComparesAddressesNaturallyThenName() {
+        let computers = [
+            computer("Ten", host: "10.0.0.10"),
+            computer("Two", host: "10.0.0.2"),
+            computer("Custom Port", host: "10.0.0.2", port: 5901),
+            computer("Alpha", host: "alpha.local"),
+        ]
+        #expect(LibrarySort.address.sorted(computers).map(\.name)
+            == ["Two", "Custom Port", "Ten", "Alpha"])
+    }
+
+    @Test func protocolOrderGroupsByProtocolThenName() {
+        let computers = [
+            computer("Mac", host: "mac.local", kind: .mac, remoteProtocol: .vnc),
+            computer("Win B", host: "winb.local", kind: .windows, remoteProtocol: .rdp),
+            computer("Linux", host: "lin.local", kind: .linux, remoteProtocol: .vnc),
+            computer("Win A", host: "wina.local", kind: .windows, remoteProtocol: .rdp),
+        ]
+        #expect(LibrarySort.remoteProtocol.sorted(computers).map(\.name)
+            == ["Win A", "Win B", "Linux", "Mac"])
+    }
+
+    @Test func tagSectionsGroupMultiTaggedComputersAndPutUntaggedLast() {
+        let sql = computer("DB-1", tags: ["SQL", "Backup"])
+        let print = computer("Print-1", tags: ["Print"])
+        let sql2 = computer("DB-2", tags: ["sql"])
+        let plain = computer("Scratch", tags: [])
+        let sections = LibraryTagSection.group([sql, print, sql2, plain])
+
+        #expect(sections.map(\.tag) == ["Backup", "Print", "SQL", nil])
+        #expect(sections[0].computers.map(\.name) == ["DB-1"])
+        #expect(sections[1].computers.map(\.name) == ["Print-1"])
+        #expect(sections[2].computers.map(\.name) == ["DB-1", "DB-2"])
+        #expect(sections[3].computers.map(\.name) == ["Scratch"])
+        #expect(sections[3].title == "Untagged")
+    }
+
     @Test func sortingDoesNotAddOrDropComputers() {
         let computers = (0..<20).map { index in
-            computer("Computer \(index % 7)", kind: ComputerKind.allCases[index % 5],
+            computer("Computer \(index % 7)", host: "host-\(index).local",
+                     kind: ComputerKind.allCases[index % 5],
+                     remoteProtocol: index.isMultiple(of: 2) ? .vnc : .rdp,
                      lastConnected: index.isMultiple(of: 3) ? nil : Double(index), sortIndex: index % 4)
         }
         for sort in LibrarySort.allCases {
@@ -370,7 +426,8 @@ struct LibraryPresentationTests {
             #expect(sort.sorted(computers).count == computers.count)
             #expect(!sort.title.isEmpty)
         }
-        #expect(LibrarySort.allCases.map(\.title) == ["Manual", "Name", "Last Connected", "Kind"])
+        #expect(LibrarySort.allCases.map(\.title)
+            == ["Manual", "Name", "Last Connected", "Address", "Protocol", "Kind"])
     }
 
     @Test func layoutsAndToolbarButtonsAreLabelled() {

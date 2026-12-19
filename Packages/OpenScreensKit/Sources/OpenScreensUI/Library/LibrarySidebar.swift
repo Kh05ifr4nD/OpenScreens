@@ -7,6 +7,7 @@ struct LibrarySidebar: View {
     @Binding var filter: LibraryFilter?
 
     @State private var renamingGroup: ComputerGroup?
+    @State private var editingGroupTags: ComputerGroup?
     @State private var groupName = ""
     @State private var showsNewGroup = false
 
@@ -28,8 +29,12 @@ struct LibrarySidebar: View {
                                 groupName = group.name
                                 renamingGroup = group
                             }
+                            Button("Group Tags…", systemImage: "number") {
+                                editingGroupTags = group
+                            }
                             Button("Delete Group", systemImage: "trash", role: .destructive) {
-                                if filter == .group(group.id) { filter = .all }
+                                if case .group(let id) = filter, id == group.id { filter = .all }
+                                if case .groupTag(let id, _) = filter, id == group.id { filter = .all }
                                 model.library.deleteGroup(group.id)
                             }
                         }
@@ -49,7 +54,27 @@ struct LibrarySidebar: View {
                 .foregroundStyle(.secondary)
             }
 
-            let tags = model.library.allTags
+            if let selectedGroup = activeGroup,
+               case let groupTags = model.library.groupTags(for: selectedGroup.id),
+               !groupTags.isEmpty {
+                Section("\(selectedGroup.name) Tags") {
+                    ForEach(groupTags, id: \.self) { tag in
+                        Label(tag, systemImage: "number")
+                            .badge(groupTagCount(tag, in: selectedGroup.id))
+                            .tag(LibraryFilter.groupTag(selectedGroup.id, tag))
+                            .contextMenu {
+                                Button("Remove Tag from Group", systemImage: "trash", role: .destructive) {
+                                    if filter == .groupTag(selectedGroup.id, tag) {
+                                        filter = .group(selectedGroup.id)
+                                    }
+                                    model.library.removeGroupTag(tag, from: selectedGroup.id)
+                                }
+                            }
+                    }
+                }
+            }
+
+            let tags = model.library.globalTags
             if !tags.isEmpty {
                 Section("Tags") {
                     ForEach(tags, id: \.self) { tag in
@@ -106,6 +131,24 @@ struct LibrarySidebar: View {
                 renamingGroup = nil
             }
         }
+        .sheet(item: $editingGroupTags) { group in
+            GroupTagsSheet(groupID: group.id)
+        }
+    }
+
+    private var activeGroup: ComputerGroup? {
+        switch filter {
+        case .group(let id), .groupTag(let id, _):
+            model.library.group(id)
+        default:
+            nil
+        }
+    }
+
+    private func groupTagCount(_ tag: String, in groupID: UUID) -> Int {
+        model.library.computers(in: groupID).filter {
+            $0.tags.contains { $0.caseInsensitiveCompare(tag) == .orderedSame }
+        }.count
     }
 
     private func row(_ item: LibraryFilter, count: Int) -> some View {
@@ -202,6 +245,36 @@ struct ComputerMenu: View {
             }
         }
 
+        Menu("Tags", systemImage: "number") {
+            let available = model.library.availableTags(for: computer)
+            if let group = model.library.group(of: computer), !available.group.isEmpty {
+                Section(group.name) {
+                    ForEach(available.group, id: \.self) { tag in
+                        tagToggleButton(tag)
+                    }
+                }
+            }
+            if !available.global.isEmpty {
+                if available.group.isEmpty {
+                    ForEach(available.global, id: \.self) { tag in
+                        tagToggleButton(tag)
+                    }
+                } else {
+                    Section("Global Tags") {
+                        ForEach(available.global, id: \.self) { tag in
+                            tagToggleButton(tag)
+                        }
+                    }
+                }
+            }
+            if !available.group.isEmpty || !available.global.isEmpty {
+                Divider()
+            }
+            Button("New Tag…", systemImage: "plus") {
+                actions.addTag(computer)
+            }
+        }
+
         Divider()
 
         Button("Copy Address", systemImage: "doc.on.doc") {
@@ -216,6 +289,89 @@ struct ComputerMenu: View {
         Button("Delete…", systemImage: "trash", role: .destructive) {
             actions.delete([computer.id])
         }
+    }
+
+    private func tagToggleButton(_ tag: String) -> some View {
+        let isAssigned = computer.tags.contains { $0.caseInsensitiveCompare(tag) == .orderedSame }
+        return Button {
+            model.library.toggleTag(tag, on: computer.id)
+        } label: {
+            if isAssigned {
+                Label(tag, systemImage: "checkmark")
+            } else {
+                Text(tag)
+            }
+        }
+    }
+}
+
+/// Manages tags that belong to a single group and only appear inside it.
+struct GroupTagsSheet: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    let groupID: UUID
+    @State private var newTag = ""
+
+    private var group: ComputerGroup? {
+        model.library.group(groupID)
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    HStack {
+                        TextField("Add a tag", text: $newTag, prompt: Text("SQL, Backup, Print"))
+                            .autocorrectionDisabled()
+                            #if os(iOS)
+                            .textInputAutocapitalization(.never)
+                            #endif
+                            .onSubmit(addEnteredTags)
+                        Button("Add", action: addEnteredTags)
+                            .disabled(Computer.tags(from: newTag).isEmpty)
+                    }
+                } footer: {
+                    Text("Group tags appear only inside this group and in its computers' tag menu, without cluttering other groups.")
+                }
+
+                let tags = model.library.groupTags(for: groupID)
+                if !tags.isEmpty {
+                    Section("Group Tags") {
+                        ForEach(tags, id: \.self) { tag in
+                            HStack {
+                                Label(tag, systemImage: "number")
+                                Spacer()
+                                Button("Remove", systemImage: "trash", role: .destructive) {
+                                    model.library.removeGroupTag(tag, from: groupID)
+                                }
+                                .labelStyle(.iconOnly)
+                                .buttonStyle(.borderless)
+                            }
+                        }
+                    }
+                }
+            }
+            .formStyle(.grouped)
+            .navigationTitle(group.map { String(localized: "\($0.name) Tags") } ?? String(localized: "Group Tags"))
+            #if os(iOS)
+            .navigationBarTitleDisplayMode(.inline)
+            #endif
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") { dismiss() }
+                }
+            }
+        }
+        #if os(macOS)
+        .frame(width: 400, height: 360)
+        #endif
+    }
+
+    private func addEnteredTags() {
+        for tag in Computer.tags(from: newTag) {
+            model.library.addGroupTag(tag, to: groupID)
+        }
+        newTag = ""
     }
 }
 

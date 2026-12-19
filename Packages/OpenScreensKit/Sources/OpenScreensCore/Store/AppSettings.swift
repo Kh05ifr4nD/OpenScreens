@@ -19,6 +19,14 @@ public final class AppSettings {
         didSet { defaults.set(libraryLayout.rawValue, forKey: Key.libraryLayout) }
     }
 
+    public var libraryCardSize: LibraryCardSize {
+        didSet { defaults.set(libraryCardSize.rawValue, forKey: Key.libraryCardSize) }
+    }
+
+    public var groupsLibraryByTag: Bool {
+        didSet { defaults.set(groupsLibraryByTag, forKey: Key.groupsLibraryByTag) }
+    }
+
     public var librarySort: LibrarySort {
         didSet { defaults.set(librarySort.rawValue, forKey: Key.librarySort) }
     }
@@ -141,6 +149,8 @@ public final class AppSettings {
         self.defaults = defaults
         defaultConnection = Self.readCodable(defaults, Key.defaultConnection) ?? ConnectionSettings()
         libraryLayout = LibraryLayout(rawValue: defaults.string(forKey: Key.libraryLayout) ?? "") ?? .grid
+        libraryCardSize = LibraryCardSize(rawValue: defaults.string(forKey: Key.libraryCardSize) ?? "") ?? .regular
+        groupsLibraryByTag = defaults.bool(forKey: Key.groupsLibraryByTag)
         librarySort = LibrarySort(rawValue: defaults.string(forKey: Key.librarySort) ?? "") ?? .manual
         showsNearbyComputers = defaults.object(forKey: Key.showsNearby) as? Bool ?? true
         savesSessionPreviews = defaults.object(forKey: Key.savesPreviews) as? Bool ?? true
@@ -173,6 +183,8 @@ public final class AppSettings {
         let fresh = AppSettings(defaults: defaults)
         defaultConnection = fresh.defaultConnection
         libraryLayout = fresh.libraryLayout
+        libraryCardSize = fresh.libraryCardSize
+        groupsLibraryByTag = fresh.groupsLibraryByTag
         librarySort = fresh.librarySort
         showsNearbyComputers = fresh.showsNearbyComputers
         savesSessionPreviews = fresh.savesSessionPreviews
@@ -205,6 +217,8 @@ public final class AppSettings {
     private enum Key {
         static let defaultConnection = "defaultConnection"
         static let libraryLayout = "libraryLayout"
+        static let libraryCardSize = "libraryCardSize"
+        static let groupsLibraryByTag = "groupsLibraryByTag"
         static let librarySort = "librarySort"
         static let showsNearby = "showsNearbyComputers"
         static let savesPreviews = "savesSessionPreviews"
@@ -230,7 +244,7 @@ public final class AppSettings {
         static let supportPrompt = "supportPrompt"
 
         static let all = [
-            defaultConnection, libraryLayout, librarySort, showsNearby, savesPreviews,
+            defaultConnection, libraryLayout, libraryCardSize, groupsLibraryByTag, librarySort, showsNearby, savesPreviews,
             showsStatistics, alwaysShowsToolbarInFullScreen, opensSessionsInTabs, keepsAwake, confirmsDisconnect, haptics, toolbarItems,
             customShortcuts, requiresAuthentication, syncsWithICloud, tailscaleEnabled,
             tailnet, hidesOfflineTailscale, menuBarItem, controlsEdge, keepsControlsVisible,
@@ -266,10 +280,26 @@ public enum LibraryLayout: String, CaseIterable, Identifiable, Sendable {
     }
 }
 
+public enum LibraryCardSize: String, CaseIterable, Identifiable, Sendable {
+    case regular
+    case compact
+
+    public var id: Self { self }
+
+    public var title: String {
+        switch self {
+        case .regular: String(localized: "Regular")
+        case .compact: String(localized: "Compact")
+        }
+    }
+}
+
 public enum LibrarySort: String, CaseIterable, Identifiable, Sendable {
     case manual
     case name
     case lastConnected
+    case address
+    case remoteProtocol = "protocol"
     case kind
 
     public var id: Self { self }
@@ -279,6 +309,8 @@ public enum LibrarySort: String, CaseIterable, Identifiable, Sendable {
         case .manual: String(localized: "Manual")
         case .name: String(localized: "Name")
         case .lastConnected: String(localized: "Last Connected")
+        case .address: String(localized: "Address")
+        case .remoteProtocol: String(localized: "Protocol")
         case .kind: String(localized: "Kind")
         }
     }
@@ -296,6 +328,19 @@ public enum LibrarySort: String, CaseIterable, Identifiable, Sendable {
             computers.sorted {
                 ($0.lastConnectedAt ?? .distantPast) > ($1.lastConnectedAt ?? .distantPast)
             }
+        case .address:
+            computers.sorted {
+                let cmp = $0.displayAddress.localizedStandardCompare($1.displayAddress)
+                if cmp != .orderedSame { return cmp == .orderedAscending }
+                return $0.displayName.localizedStandardCompare($1.displayName) == .orderedAscending
+            }
+        case .remoteProtocol:
+            computers.sorted {
+                if $0.remoteProtocol != $1.remoteProtocol {
+                    return $0.remoteProtocol.title.localizedStandardCompare($1.remoteProtocol.title) == .orderedAscending
+                }
+                return $0.displayName.localizedStandardCompare($1.displayName) == .orderedAscending
+            }
         case .kind:
             computers.sorted {
                 if $0.kind != $1.kind {
@@ -304,6 +349,53 @@ public enum LibrarySort: String, CaseIterable, Identifiable, Sendable {
                 return $0.displayName.localizedStandardCompare($1.displayName) == .orderedAscending
             }
         }
+    }
+}
+
+/// One collapsible tag section when the library grid is grouped by tag.
+public struct LibraryTagSection: Identifiable, Equatable, Sendable {
+    public let id: String
+    /// The tag name, or `nil` for the trailing Untagged section.
+    public let tag: String?
+    public let computers: [Computer]
+
+    public var title: String {
+        tag.map { "#\($0)" } ?? String(localized: "Untagged")
+    }
+
+    /// Groups already-sorted computers by tag. Computers with multiple tags
+    /// appear under each of their tags; those without tags appear last under
+    /// Untagged.
+    public static func group(_ computers: [Computer]) -> [LibraryTagSection] {
+        var byKey: [String: (name: String, computers: [Computer])] = [:]
+        var untagged: [Computer] = []
+        for computer in computers {
+            let clean = computer.tags
+                .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+                .filter { !$0.isEmpty }
+            if clean.isEmpty {
+                untagged.append(computer)
+                continue
+            }
+            var seenForComputer: Set<String> = []
+            for tag in clean {
+                let key = tag.lowercased()
+                guard seenForComputer.insert(key).inserted else { continue }
+                if var bucket = byKey[key] {
+                    bucket.computers.append(computer)
+                    byKey[key] = bucket
+                } else {
+                    byKey[key] = (name: tag, computers: [computer])
+                }
+            }
+        }
+        var sections = byKey.values
+            .sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+            .map { LibraryTagSection(id: "tag:\($0.name.lowercased())", tag: $0.name, computers: $0.computers) }
+        if !untagged.isEmpty {
+            sections.append(LibraryTagSection(id: "untagged", tag: nil, computers: untagged))
+        }
+        return sections
     }
 }
 

@@ -60,6 +60,23 @@ struct LibraryLayoutTests {
         }
     }
 
+    @Test func compactAndTaggedCardsStayInsideTheirColumn() throws {
+        let model = try makeModel()
+        let computer = Computer(
+            name: "Production Database Server",
+            host: "db-01.internal.example.com",
+            tags: ["SQL", "Backup", "Print", "Replication"],
+            settings: .defaults(for: .linux))
+
+        for (isCompact, width) in [(false, 210.0), (true, 150.0)] {
+            let renderer = ImageRenderer(
+                content: ComputerCard(computer: computer, isCompact: isCompact).environment(model))
+            renderer.proposedSize = ProposedViewSize(width: width, height: nil)
+            let size = try #require(renderer.nsImage).size
+            #expect(size.width <= width + 1, "card exceeded column width \(width): \(size)")
+        }
+    }
+
     /// The library in a window of the smallest size the app allows, and the
     /// split view it is made of once SwiftUI has built it.
     private func makeWindow(

@@ -366,6 +366,8 @@ public struct ComputerGroup: Identifiable, Codable, Hashable, Sendable {
     public var id: UUID
     public var name: String
     public var symbolName: String
+    /// Tags that belong to this group and only appear inside it.
+    public var tags: [String]
     public var sortIndex: Int
     public var modifiedAt: Date
 
@@ -373,12 +375,14 @@ public struct ComputerGroup: Identifiable, Codable, Hashable, Sendable {
         id: UUID = UUID(),
         name: String,
         symbolName: String = "folder",
+        tags: [String] = [],
         sortIndex: Int = 0,
         modifiedAt: Date = .now
     ) {
         self.id = id
         self.name = name
         self.symbolName = symbolName
+        self.tags = tags
         self.sortIndex = sortIndex
         self.modifiedAt = modifiedAt
     }
@@ -388,7 +392,24 @@ public struct ComputerGroup: Identifiable, Codable, Hashable, Sendable {
         id = try c.decode(UUID.self, forKey: .id)
         name = try c.decodeIfPresent(String.self, forKey: .name) ?? ""
         symbolName = try c.decodeIfPresent(String.self, forKey: .symbolName) ?? "folder"
+        tags = try c.decodeIfPresent([String].self, forKey: .tags) ?? []
         sortIndex = Computer.clampedSortIndex(try c.decodeIfPresent(Int.self, forKey: .sortIndex) ?? 0)
         modifiedAt = try c.decodeDate(forKey: .modifiedAt) ?? .distantPast
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case id, name, symbolName, tags, sortIndex, modifiedAt
+    }
+
+    /// Writes `tags` only when the group defines any, so a group without
+    /// group-scoped tags encodes to the exact same bytes older versions expect.
+    public func encode(to encoder: any Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(id, forKey: .id)
+        try c.encode(name, forKey: .name)
+        try c.encode(symbolName, forKey: .symbolName)
+        if !tags.isEmpty { try c.encode(tags, forKey: .tags) }
+        try c.encode(sortIndex, forKey: .sortIndex)
+        try c.encode(modifiedAt, forKey: .modifiedAt)
     }
 }

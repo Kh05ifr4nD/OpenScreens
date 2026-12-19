@@ -250,6 +250,31 @@ struct ComputerEditor: View {
                 #if os(iOS)
                 .textInputAutocapitalization(.never)
                 #endif
+            let suggestions = suggestedTags
+            if !suggestions.isEmpty {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 6) {
+                        ForEach(suggestions, id: \.self) { tag in
+                            let current = Computer.tags(from: tagsText)
+                            let isSelected = current.contains { $0.caseInsensitiveCompare(tag) == .orderedSame }
+                            Button {
+                                toggleSuggestedTag(tag)
+                            } label: {
+                                Label(tag, systemImage: isSelected ? "checkmark" : "plus")
+                                    .font(.caption.weight(.medium))
+                                    .padding(.horizontal, 8)
+                                    .padding(.vertical, 4)
+                                    .background(
+                                        isSelected ? AnyShapeStyle(Color.accentColor.opacity(0.2)) : AnyShapeStyle(.quaternary),
+                                        in: .capsule)
+                                    .foregroundStyle(isSelected ? Color.accentColor : Color.primary)
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                    .padding(.vertical, 2)
+                }
+            }
             TextField("Wake-on-LAN Address", text: Binding(
                 get: { draft.macAddress ?? "" },
                 set: { draft.macAddress = $0.isEmpty ? nil : $0 }),
@@ -261,6 +286,21 @@ struct ComputerEditor: View {
             TextField("Notes", text: $draft.notes, axis: .vertical)
                 .lineLimit(2...5)
         }
+    }
+
+    private var suggestedTags: [String] {
+        let available = model.library.availableTags(for: draft)
+        return available.group + available.global
+    }
+
+    private func toggleSuggestedTag(_ tag: String) {
+        var current = Computer.tags(from: tagsText)
+        if current.contains(where: { $0.caseInsensitiveCompare(tag) == .orderedSame }) {
+            current.removeAll { $0.caseInsensitiveCompare(tag) == .orderedSame }
+        } else {
+            current.append(tag)
+        }
+        tagsText = current.joined(separator: ", ")
     }
 
     private func storedPasswordPrompt(kind: CredentialStore.Kind) -> LocalizedStringKey {

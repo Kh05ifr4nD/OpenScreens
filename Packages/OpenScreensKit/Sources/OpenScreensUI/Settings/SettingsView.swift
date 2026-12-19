@@ -116,6 +116,14 @@ struct GeneralSettingsPane: View {
                         Text(layout.title).tag(layout)
                     }
                 }
+                if settings.libraryLayout == .grid {
+                    Picker("Card Size", selection: $settings.libraryCardSize) {
+                        ForEach(LibraryCardSize.allCases) { size in
+                            Text(size.title).tag(size)
+                        }
+                    }
+                    Toggle("Group by Tag", isOn: $settings.groupsLibraryByTag)
+                }
                 Picker("Sort By", selection: $settings.librarySort) {
                     ForEach(LibrarySort.allCases) { sort in
                         Text(sort.title).tag(sort)

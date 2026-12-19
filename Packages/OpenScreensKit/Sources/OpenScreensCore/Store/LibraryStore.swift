@@ -73,9 +73,72 @@ public final class LibraryStore {
     }
 
     public var allTags: [String] {
-        Array(Set(computers.flatMap(\.tags))).sorted {
-            $0.localizedCaseInsensitiveCompare($1) == .orderedAscending
+        Self.sortedUniqueTags(computers.flatMap(\.tags))
+    }
+
+    /// Tags that belong to `groupID` and only appear inside it.
+    public func groupTags(for groupID: ComputerGroup.ID) -> [String] {
+        guard let group = group(groupID) else { return [] }
+        return Self.sortedUniqueTags(group.tags)
+    }
+
+    /// Every tag relevant inside `groupID`: the group's own tags plus any
+    /// tags already carried by computers in that group.
+    public func tags(in groupID: ComputerGroup.ID) -> [String] {
+        let defined = group(groupID)?.tags ?? []
+        let used = computers(in: groupID).flatMap(\.tags)
+        return Self.sortedUniqueTags(defined + used)
+    }
+
+    /// Tags that span groups (or are not confined to any group's own tags).
+    ///
+    /// A tag declared on a group stays inside that group unless a computer
+    /// outside every group that owns it carries the same tag.
+    public var globalTags: [String] {
+        var ownersByTag: [String: Set<UUID>] = [:]
+        for group in groups {
+            for tag in group.tags {
+                ownersByTag[tag.lowercased(), default: []].insert(group.id)
+            }
         }
+        var globals: [String] = []
+        for computer in computers {
+            let groupID = self.group(of: computer)?.id
+            for tag in computer.tags {
+                let owners = ownersByTag[tag.lowercased()]
+                if let owners, let groupID, owners.contains(groupID) {
+                    continue
+                }
+                globals.append(tag)
+            }
+        }
+        return Self.sortedUniqueTags(globals)
+    }
+
+    /// Tags offered for one computer: its own group's tags first, followed by
+    /// global tags (and any other tag already on the computer so it can still
+    /// be removed).
+    public func availableTags(for computer: Computer) -> (group: [String], global: [String]) {
+        let groupTags = group(of: computer).map { groupTags(for: $0.id) } ?? []
+        let groupLower = Set(groupTags.map { $0.lowercased() })
+        let extras = computer.tags.filter { !groupLower.contains($0.lowercased()) }
+        let globals = Self.sortedUniqueTags(globalTags + extras)
+            .filter { !groupLower.contains($0.lowercased()) }
+        return (group: groupTags, global: globals)
+    }
+
+    private static func sortedUniqueTags(_ raw: [String]) -> [String] {
+        var seen: Set<String> = []
+        var result: [String] = []
+        for tag in raw {
+            let trimmed = tag.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !trimmed.isEmpty else { continue }
+            let key = trimmed.lowercased()
+            if seen.insert(key).inserted {
+                result.append(trimmed)
+            }
+        }
+        return result.sorted { $0.localizedCaseInsensitiveCompare($1) == .orderedAscending }
     }
 
     /// A saved computer that points at the same address, if there is one.
@@ -170,6 +233,43 @@ public final class LibraryStore {
         update(id) { $0.isFavorite.toggle() }
     }
 
+    public func addTag(_ tag: String, to id: Computer.ID) {
+        let trimmed = tag.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+        update(id) { computer in
+            guard !computer.tags.contains(where: { $0.caseInsensitiveCompare(trimmed) == .orderedSame }) else {
+                return
+            }
+            computer.tags.append(trimmed)
+        }
+    }
+
+    public func removeTag(_ tag: String, from id: Computer.ID) {
+        let trimmed = tag.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+        update(id) { computer in
+            computer.tags.removeAll { $0.caseInsensitiveCompare(trimmed) == .orderedSame }
+        }
+    }
+
+    public func toggleTag(_ tag: String, on id: Computer.ID) {
+        guard let computer = computer(id) else { return }
+        if computer.tags.contains(where: { $0.caseInsensitiveCompare(tag) == .orderedSame }) {
+            removeTag(tag, from: id)
+        } else {
+            addTag(tag, to: id)
+        }
+    }
+
+    /// Moves one computer in a manually ordered grid or list onto another's slot.
+    public func move(_ visible: [Computer.ID], moving sourceID: Computer.ID, to targetID: Computer.ID) {
+        guard sourceID != targetID,
+              let sourceIndex = visible.firstIndex(of: sourceID),
+              let targetIndex = visible.firstIndex(of: targetID) else { return }
+        let destination = sourceIndex < targetIndex ? targetIndex + 1 : targetIndex
+        move(visible, fromOffsets: IndexSet(integer: sourceIndex), toOffset: destination)
+    }
+
     /// Records that a computer was connected to just now.
     ///
     /// This is not an edit and leaves `modifiedAt` alone. Otherwise simply
@@ -261,6 +361,23 @@ public final class LibraryStore {
         copy.modifiedAt = Self.stamp(after: groups[index].modifiedAt)
         groups[index] = copy
         didChange()
+    }
+
+    public func addGroupTag(_ tag: String, to groupID: ComputerGroup.ID) {
+        let trimmed = tag.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, var group = group(groupID) else { return }
+        guard !group.tags.contains(where: { $0.caseInsensitiveCompare(trimmed) == .orderedSame }) else {
+            return
+        }
+        group.tags.append(trimmed)
+        update(group)
+    }
+
+    public func removeGroupTag(_ tag: String, from groupID: ComputerGroup.ID) {
+        let trimmed = tag.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, var group = group(groupID) else { return }
+        group.tags.removeAll { $0.caseInsensitiveCompare(trimmed) == .orderedSame }
+        update(group)
     }
 
     /// Deletes a group. Its computers are kept and become ungrouped.
