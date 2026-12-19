@@ -74,6 +74,16 @@
         }
       }
     },
+    "%@ Tags" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 标签"
+          }
+        }
+      }
+    },
     "%@ and %lld more" : {
       "localizations" : {
         "en" : {
@@ -345,6 +355,16 @@
         }
       }
     },
+    "%lld" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld"
+          }
+        }
+      }
+    },
     "%lld devices" : {
       "localizations" : {
         "zh-Hans" : {
@@ -381,6 +401,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "其中%lld个已在此文件夹中。"
+          }
+        }
+      }
+    },
+    "+%lld" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "+%lld"
           }
         }
       }
@@ -635,12 +665,32 @@
         }
       }
     },
+    "Add Tag" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "添加标签"
+          }
+        }
+      }
+    },
     "Add a computer to the library" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "将电脑添加到资料库"
+          }
+        }
+      }
+    },
+    "Add a tag" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "添加标签"
           }
         }
       }
@@ -681,6 +731,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "地址"
+          }
+        }
+      }
+    },
+    "All" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "全部"
           }
         }
       }
@@ -935,6 +995,16 @@
         }
       }
     },
+    "Card Size" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "卡片大小"
+          }
+        }
+      }
+    },
     "Carries the whole connection inside SSH. The computer needs Remote Login turned on. High Performance mode is not available through a tunnel, so the connection uses Standard." : {
       "localizations" : {
         "zh-Hans" : {
@@ -1171,6 +1241,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "颜色"
+          }
+        }
+      }
+    },
+    "Compact" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "紧凑"
           }
         }
       }
@@ -1471,6 +1551,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "拷贝地址"
+          }
+        }
+      }
+    },
+    "Copy Client Config" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "拷贝客户端配置"
+          }
+        }
+      }
+    },
+    "Copy Endpoint URL" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "拷贝端点 URL"
           }
         }
       }
@@ -2135,6 +2235,16 @@
         }
       }
     },
+    "Enable Local MCP Server" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "启用本地 MCP 服务器"
+          }
+        }
+      }
+    },
     "Enclosing Folder" : {
       "localizations" : {
         "zh-Hans" : {
@@ -2672,6 +2782,16 @@
         }
       }
     },
+    "Global Tags" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "全局标签"
+          }
+        }
+      }
+    },
     "Graphite" : {
       "localizations" : {
         "zh-Hans" : {
@@ -2708,6 +2828,56 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "群组"
+          }
+        }
+      }
+    },
+    "Group Tags" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "群组标签"
+          }
+        }
+      }
+    },
+    "Group Tags…" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "群组标签…"
+          }
+        }
+      }
+    },
+    "Group by Tag" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "按标签分组"
+          }
+        }
+      }
+    },
+    "Group tags appear only inside %@. Turn off to make the tag global across groups." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "群组标签仅在“%@”内显示。关闭后该标签将在所有群组间全局可用。"
+          }
+        }
+      }
+    },
+    "Group tags appear only inside this group and in its computers' tag menu, without cluttering other groups." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "群组标签仅在此群组及其电脑的标签菜单中显示，不会干扰其他群组。"
           }
         }
       }
@@ -3347,6 +3517,26 @@
         }
       }
     },
+    "Listening on http://127.0.0.1:%u/mcp" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在监听 http://127.0.0.1:%u/mcp"
+          }
+        }
+      }
+    },
+    "Listens on localhost (127.0.0.1) only so local tools can list, search, add and edit computers or open sessions. Passwords never leave OpenScreens, and requests are refused while the app is locked." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "仅在本地回环地址（127.0.0.1）上监听，以便本地工具列出、搜索、添加和编辑电脑或打开会话。密码绝不会离开 OpenScreens，且在 App 锁定时会拒绝所有请求。"
+          }
+        }
+      }
+    },
     "Lists the computers in your tailnet in the library, so they are one tap away from anywhere. Needs an access token or OAuth client." : {
       "localizations" : {
         "zh-Hans" : {
@@ -3383,6 +3573,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在加载…"
+          }
+        }
+      }
+    },
+    "Local MCP Server" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "本地 MCP 服务器"
           }
         }
       }
@@ -3877,12 +4077,32 @@
         }
       }
     },
+    "New Tag…" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新建标签…"
+          }
+        }
+      }
+    },
     "New computers and quick connections start with these settings. Each computer keeps its own copy afterwards." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "新电脑和快速连接会使用这些设置。之后每台电脑都会保留自己的一份设置。"
+          }
+        }
+      }
+    },
+    "Next Session Tab" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下一个会话标签页"
           }
         }
       }
@@ -4243,6 +4463,16 @@
         }
       }
     },
+    "Only in %@" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "仅在“%@”中"
+          }
+        }
+      }
+    },
     "Open" : {
       "localizations" : {
         "zh-Hans" : {
@@ -4277,6 +4507,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "打开本地网络设置"
+          }
+        }
+      }
+    },
+    "Open New Sessions in Tabs" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在标签页中打开新会话"
           }
         }
       }
@@ -4837,6 +5077,16 @@
         }
       }
     },
+    "Previous Session Tab" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "上一个会话标签页"
+          }
+        }
+      }
+    },
     "Previous Space" : {
       "localizations" : {
         "zh-Hans" : {
@@ -4873,6 +5123,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "隐私与备份"
+          }
+        }
+      }
+    },
+    "Protocol" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "协议"
           }
         }
       }
@@ -5077,6 +5337,16 @@
         }
       }
     },
+    "Regular" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "标准"
+          }
+        }
+      }
+    },
     "Release Notes" : {
       "localizations" : {
         "zh-Hans" : {
@@ -5187,12 +5457,32 @@
         }
       }
     },
+    "Remove" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "移除"
+          }
+        }
+      }
+    },
     "Remove Saved Credentials" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "移除已保存的凭证"
+          }
+        }
+      }
+    },
+    "Remove Tag from Group" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "从群组中移除标签"
           }
         }
       }
@@ -5443,6 +5733,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在以Standard模式运行"
+          }
+        }
+      }
+    },
+    "SQL, Backup, Print" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SQL, Backup, Print"
           }
         }
       }
@@ -6383,6 +6683,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tab"
+          }
+        }
+      }
+    },
+    "Tag" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "标签"
           }
         }
       }
@@ -8249,6 +8559,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在解锁密钥…"
+          }
+        }
+      }
+    },
+    "Untagged" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无标签"
           }
         }
       }
