@@ -72,8 +72,9 @@ struct SessionEndToEndTests {
             model.sessions.close(session)
             server.stop()
         }
-        let start = Task.immediate { await session.startWhenCanvasIsReady() }
-        // The task has run up to its first suspension on the main actor.
+        let start = Task { await session.startWhenCanvasIsReady() }
+        // Let the task reach its first suspension on the main actor.
+        await Task.yield()
         #expect(session.phase == .idle)
         let first = CGSize(width: 951, height: 669)
         session.viewDidResize(to: first, displayScale: 3)
