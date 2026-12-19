@@ -106,6 +106,9 @@ public struct SettingsView: View {
 
 struct GeneralSettingsPane: View {
     @Environment(AppModel.self) private var model
+    #if os(macOS)
+    @State private var mcpPortText = ""
+    #endif
 
     var body: some View {
         @Bindable var settings = model.settings
@@ -148,9 +151,78 @@ struct GeneralSettingsPane: View {
             } header: {
                 Text("Sessions")
             }
+
+            #if os(macOS)
+            Section {
+                Toggle("Enable Local MCP Server", isOn: $settings.mcpServerEnabled)
+                if settings.mcpServerEnabled {
+                    TextField("Port", text: $mcpPortText, prompt: Text(verbatim: String(AppSettings.defaultMCPServerPort)))
+                        .onSubmit(applyMCPPort)
+                        .onChange(of: mcpPortText) { _, value in
+                            if let port = Int(value.trimmingCharacters(in: .whitespaces)),
+                               (1024...65535).contains(port) {
+                                settings.mcpServerPort = port
+                            }
+                        }
+                    LabeledContent("Status") {
+                        Text(mcpStatusText)
+                            .foregroundStyle(mcpStatusIsError ? .orange : .secondary)
+                            .multilineTextAlignment(.trailing)
+                    }
+                    HStack(spacing: 12) {
+                        Button("Copy Endpoint URL") {
+                            let port = Int(model.mcpServer.listeningPort ?? UInt16(settings.mcpServerPort))
+                            Pasteboard.copy("http://127.0.0.1:\(port)/mcp")
+                        }
+                        Button("Copy Client Config") {
+                            let port = Int(model.mcpServer.listeningPort ?? UInt16(settings.mcpServerPort))
+                            Pasteboard.copy(LocalMCPServer.clientConfigurationJSON(port: port))
+                        }
+                    }
+                }
+            } header: {
+                Text("Local MCP Server")
+            } footer: {
+                Text("Listens on localhost (127.0.0.1) only so local tools can list, search, add and edit computers or open sessions. Passwords never leave OpenScreens, and requests are refused while the app is locked.")
+            }
+            #endif
         }
         .formStyle(.grouped)
+        #if os(macOS)
+        .onAppear {
+            mcpPortText = String(model.settings.mcpServerPort)
+        }
+        #endif
     }
+
+    #if os(macOS)
+    private func applyMCPPort() {
+        if let port = Int(mcpPortText.trimmingCharacters(in: .whitespaces)),
+           (1024...65535).contains(port) {
+            model.settings.mcpServerPort = port
+        } else {
+            mcpPortText = String(model.settings.mcpServerPort)
+        }
+    }
+
+    private var mcpStatusIsError: Bool {
+        if case .failed = model.mcpServer.status { return true }
+        return false
+    }
+
+    private var mcpStatusText: String {
+        switch model.mcpServer.status {
+        case .stopped:
+            String(localized: "Off")
+        case .starting:
+            String(localized: "Starting…")
+        case .listening(let port):
+            String(localized: "Listening on http://127.0.0.1:\(port)/mcp")
+        case .failed(let message):
+            message
+        }
+    }
+    #endif
 }
 
 // MARK: - Connection defaults

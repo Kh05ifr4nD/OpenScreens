@@ -126,6 +126,31 @@ public final class AppSettings {
         didSet { defaults.set(hidesOfflineTailscaleDevices, forKey: Key.hidesOfflineTailscale) }
     }
 
+    // MARK: Local MCP server
+
+    /// Expose the library over a local MCP server on 127.0.0.1. Off by default.
+    public var mcpServerEnabled: Bool {
+        didSet { defaults.set(mcpServerEnabled, forKey: Key.mcpServerEnabled) }
+    }
+
+    /// TCP port for the local MCP server (1024...65535).
+    public var mcpServerPort: Int {
+        didSet {
+            let clamped = Self.clampedMCPPort(mcpServerPort)
+            if mcpServerPort != clamped {
+                mcpServerPort = clamped
+                return
+            }
+            defaults.set(mcpServerPort, forKey: Key.mcpServerPort)
+        }
+    }
+
+    public static let defaultMCPServerPort = 27182
+
+    public static func clampedMCPPort(_ port: Int) -> Int {
+        min(max(port, 1024), 65535)
+    }
+
     // MARK: Releases
 
     /// The version whose release notes were last shown. Not a preference:
@@ -171,6 +196,9 @@ public final class AppSettings {
         tailscaleEnabled = defaults.object(forKey: Key.tailscaleEnabled) as? Bool ?? true
         tailnet = defaults.string(forKey: Key.tailnet) ?? "-"
         hidesOfflineTailscaleDevices = defaults.bool(forKey: Key.hidesOfflineTailscale)
+        mcpServerEnabled = defaults.bool(forKey: Key.mcpServerEnabled)
+        let storedMCPPort = defaults.object(forKey: Key.mcpServerPort) as? Int
+        mcpServerPort = storedMCPPort.map(Self.clampedMCPPort) ?? Self.defaultMCPServerPort
         lastSeenVersion = defaults.string(forKey: Key.lastSeenVersion)
         supportPrompt = Self.readCodable(defaults, Key.supportPrompt) ?? SupportPrompt()
     }
@@ -204,6 +232,8 @@ public final class AppSettings {
         tailscaleEnabled = fresh.tailscaleEnabled
         tailnet = fresh.tailnet
         hidesOfflineTailscaleDevices = fresh.hidesOfflineTailscaleDevices
+        mcpServerEnabled = fresh.mcpServerEnabled
+        mcpServerPort = fresh.mcpServerPort
     }
 
     private func writeCodable<Value: Encodable>(_ value: Value, _ key: String) {
@@ -238,6 +268,8 @@ public final class AppSettings {
         static let tailscaleEnabled = "tailscaleEnabled"
         static let tailnet = "tailnet"
         static let hidesOfflineTailscale = "hidesOfflineTailscaleDevices"
+        static let mcpServerEnabled = "mcpServerEnabled"
+        static let mcpServerPort = "mcpServerPort"
         /// Left out of `all`: see ``AppSettings/lastSeenVersion``.
         static let lastSeenVersion = "lastSeenVersion"
         /// Left out of `all`: see ``AppSettings/supportPrompt``.
@@ -247,7 +279,7 @@ public final class AppSettings {
             defaultConnection, libraryLayout, libraryCardSize, groupsLibraryByTag, librarySort, showsNearby, savesPreviews,
             showsStatistics, alwaysShowsToolbarInFullScreen, opensSessionsInTabs, keepsAwake, confirmsDisconnect, haptics, toolbarItems,
             customShortcuts, requiresAuthentication, syncsWithICloud, tailscaleEnabled,
-            tailnet, hidesOfflineTailscale, menuBarItem, controlsEdge, keepsControlsVisible,
+            tailnet, hidesOfflineTailscale, mcpServerEnabled, mcpServerPort, menuBarItem, controlsEdge, keepsControlsVisible,
         ]
     }
 }

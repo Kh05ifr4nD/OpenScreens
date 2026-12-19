@@ -1,6 +1,9 @@
 import Foundation
 import Observation
 import OpenScreensCore
+#if os(macOS)
+import AppKit
+#endif
 
 /// The app's shared state: the library, preferences, credentials and every
 /// open session. One instance is created at launch and placed in the
@@ -45,6 +48,10 @@ public final class AppModel {
     #if os(macOS)
     /// Finds and installs updates, and tells ``updates`` where they stand.
     @ObservationIgnored private var updater: SparkleUpdater?
+    /// Optional localhost-only MCP server for reaching the library from other
+    /// local tools. Off by default.
+    public let mcpServer: LocalMCPServer
+    @ObservationIgnored private let mcpIsIsolated: Bool
     #endif
 
     /// A link waiting to be opened. Set from wherever the request arrives —
@@ -103,6 +110,17 @@ public final class AppModel {
         self.sync = CloudSyncEngine(
             library: library,
             store: isIsolated ? nil : UbiquitousKeyValueCloudStore())
+        #if os(macOS)
+        var deliverLink: (@MainActor (AppLink) -> Void)?
+        var checkLocked: (@MainActor () -> Bool)?
+        let mcpHandler = LibraryMCPHandler(
+            library: library,
+            settings: settings,
+            isLocked: { checkLocked?() ?? true },
+            openLink: { deliverLink?($0) })
+        self.mcpServer = LocalMCPServer(handler: mcpHandler)
+        self.mcpIsIsolated = isIsolated
+        #endif
         let support = SupportModel(settings: settings, isQuiet: isIsolated || Self.isDemonstration)
         self.support = support
         sessions.sessionCountsAsUse = { [support] duration in
@@ -113,6 +131,19 @@ public final class AppModel {
         }
         sync.isEnabled = settings.syncsWithICloud
         library.writeAutomaticBackupIfNeeded()
+        #if os(macOS)
+        checkLocked = { [weak self] in self?.isLocked ?? true }
+        deliverLink = { [weak self] link in
+            guard let self else { return }
+            self.pendingLink = link
+            if case .computer(let id) = link,
+               !NSApp.windows.contains(where: { $0.isVisible }) {
+                NSWorkspace.shared.open(AppLink.url(forComputer: id))
+            }
+            NSApp.activate()
+        }
+        applyMCPServerSettings()
+        #endif
         followSettings()
         updates.isBusy = { [sessions] in
             sessions.sessions.contains { $0.isConnected }
@@ -209,7 +240,24 @@ public final class AppModel {
         // closed, and may never be closed: the phone goes into a pocket and
         // the Mac's app is quit.
         sessions.noteUse()
+        #if os(macOS)
+        mcpServer.stop()
+        #endif
     }
+
+    #if os(macOS)
+    private func applyMCPServerSettings() {
+        guard !mcpIsIsolated else { return }
+        if settings.mcpServerEnabled {
+            let port = UInt16(AppSettings.clampedMCPPort(settings.mcpServerPort))
+            if mcpServer.listeningPort != port {
+                mcpServer.start(port: port)
+            }
+        } else {
+            mcpServer.stop()
+        }
+    }
+    #endif
 
     private func applyDiscoverySettings() {
         // Sample data stands in for the network.
@@ -235,7 +283,9 @@ public final class AppModel {
                     nearby: settings.showsNearbyComputers,
                     tailscale: settings.tailscaleEnabled,
                     tailnet: settings.tailnet,
-                    sync: settings.syncsWithICloud)
+                    sync: settings.syncsWithICloud,
+                    mcpEnabled: settings.mcpServerEnabled,
+                    mcpPort: settings.mcpServerPort)
             } handle: { value in
                 guard let self else { return false }
                 // The first value is the state the model was built with.
@@ -245,6 +295,9 @@ public final class AppModel {
                 }
                 self.sync.isEnabled = value.sync
                 self.applyDiscoverySettings()
+                #if os(macOS)
+                self.applyMCPServerSettings()
+                #endif
                 if value.tailscale {
                     await self.tailscale.refresh()
                 }
@@ -258,6 +311,8 @@ public final class AppModel {
         var tailscale: Bool
         var tailnet: String
         var sync: Bool
+        var mcpEnabled: Bool
+        var mcpPort: Int
     }
 
     /// A model with sample data that touches neither disk nor keychain.

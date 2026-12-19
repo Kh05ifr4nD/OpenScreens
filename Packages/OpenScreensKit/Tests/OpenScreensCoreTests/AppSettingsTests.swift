@@ -49,6 +49,8 @@ private struct Preferences: Equatable {
     var tailscaleEnabled: Bool
     var tailnet: String
     var hidesOfflineTailscaleDevices: Bool
+    var mcpServerEnabled: Bool
+    var mcpServerPort: Int
 
     @MainActor
     init(_ settings: AppSettings) {
@@ -74,6 +76,8 @@ private struct Preferences: Equatable {
         tailscaleEnabled = settings.tailscaleEnabled
         tailnet = settings.tailnet
         hidesOfflineTailscaleDevices = settings.hidesOfflineTailscaleDevices
+        mcpServerEnabled = settings.mcpServerEnabled
+        mcpServerPort = settings.mcpServerPort
     }
 }
 
@@ -115,6 +119,8 @@ struct AppSettingsTests {
         settings.tailscaleEnabled = false
         settings.tailnet = "example.org"
         settings.hidesOfflineTailscaleDevices = true
+        settings.mcpServerEnabled = true
+        settings.mcpServerPort = 31234
     }
 
     @Test func aFreshInstallStartsWithTheDefaults() throws {
@@ -146,6 +152,8 @@ struct AppSettingsTests {
         #expect(settings.tailscaleEnabled)
         #expect(settings.tailnet == "-")
         #expect(!settings.hidesOfflineTailscaleDevices)
+        #expect(!settings.mcpServerEnabled)
+        #expect(settings.mcpServerPort == AppSettings.defaultMCPServerPort)
     }
 
     @Test func everyPreferenceSurvivesARelaunch() throws {
@@ -179,6 +187,8 @@ struct AppSettingsTests {
         #expect(changed.tailscaleEnabled != untouched.tailscaleEnabled)
         #expect(changed.tailnet != untouched.tailnet)
         #expect(changed.hidesOfflineTailscaleDevices != untouched.hidesOfflineTailscaleDevices)
+        #expect(changed.mcpServerEnabled != untouched.mcpServerEnabled)
+        #expect(changed.mcpServerPort != untouched.mcpServerPort)
 
         // …and a new instance on the same defaults reads all of it back.
         #expect(Preferences(AppSettings(defaults: scratch.defaults)) == changed)
@@ -314,6 +324,8 @@ struct AppSettingsTests {
         #expect(stored.object(forKey: "tailscaleEnabled") as? Bool == false)
         #expect(stored.string(forKey: "tailnet") == "example.org")
         #expect(stored.object(forKey: "hidesOfflineTailscaleDevices") as? Bool == true)
+        #expect(stored.object(forKey: "mcpServerEnabled") as? Bool == true)
+        #expect(stored.object(forKey: "mcpServerPort") as? Int == 31234)
         #expect(stored.data(forKey: "defaultConnection") != nil)
         #expect(stored.data(forKey: "customShortcuts") != nil)
     }
