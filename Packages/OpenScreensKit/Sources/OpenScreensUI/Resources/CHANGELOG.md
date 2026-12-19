@@ -3,6 +3,20 @@
 Notable changes to OpenScreens. Versions follow
 [Semantic Versioning](https://semver.org).
 
+## 1.7.1
+
+- **High Performance with Fit This Display connects reliably on Macs again.**
+  In 1.7.0, sending the virtual display configuration command (`0x1d`) ahead of
+  `SetEncodings` caused macOS Screen Sharing (`screensharingd`) to handle the
+  display change synchronously before High Performance media negotiation began,
+  leaving the session on a black screen labeled Standard and blocking follow-up
+  connection attempts while `WindowServer` reconfigured displays. OpenScreens
+  now waits for the initial High Performance media stream before requesting the
+  virtual display resize, pauses its media startup and reconfiguration watchdogs
+  while the remote Mac finishes configuring its replacement audio and video
+  streams between Apple media messages 1 and 2, and keeps the toolbar mode
+  indicator on High Performance while Apple media negotiation is in progress.
+
 ## 1.7.0
 
 - **Runs on macOS 15 (Sequoia) as well.** OpenScreens now runs on macOS 15
