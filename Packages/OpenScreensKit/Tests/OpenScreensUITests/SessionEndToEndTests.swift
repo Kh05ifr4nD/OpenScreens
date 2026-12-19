@@ -110,6 +110,53 @@ struct SessionEndToEndTests {
         #expect(session.lastRequestedViewSize == nil)
     }
 
+    @Test func activeQualityStaysHighPerformanceWhileAppleMediaNegotiates() {
+        #expect(RemoteSession.resolvedActiveQuality(
+            isHighPerformanceMode: false,
+            videoQualityMode: .adaptive,
+            isConnected: true,
+            isAppleServer: true,
+            hasFallbackReason: false,
+            hasStandardPicture: false
+        ) == .highPerformance)
+
+        #expect(RemoteSession.resolvedActiveQuality(
+            isHighPerformanceMode: false,
+            videoQualityMode: .adaptive,
+            isConnected: true,
+            isAppleServer: true,
+            hasFallbackReason: true,
+            hasStandardPicture: false
+        ) == .standard)
+
+        #expect(RemoteSession.resolvedActiveQuality(
+            isHighPerformanceMode: false,
+            videoQualityMode: .adaptive,
+            isConnected: true,
+            isAppleServer: true,
+            hasFallbackReason: false,
+            hasStandardPicture: true
+        ) == .standard)
+
+        #expect(RemoteSession.resolvedActiveQuality(
+            isHighPerformanceMode: false,
+            videoQualityMode: .adaptive,
+            isConnected: true,
+            isAppleServer: false,
+            hasFallbackReason: false,
+            hasStandardPicture: false
+        ) == .standard)
+
+        #expect(RemoteSession.resolvedActiveQuality(
+            isHighPerformanceMode: true,
+            videoQualityMode: .adaptive,
+            isConnected: true,
+            isAppleServer: true,
+            hasFallbackReason: false,
+            hasStandardPicture: false
+        ) == .highPerformance)
+    }
+
     @Test func connectsAndReceivesThePicture() async throws {
         let (session, server, model) = try await makeSession()
         defer {

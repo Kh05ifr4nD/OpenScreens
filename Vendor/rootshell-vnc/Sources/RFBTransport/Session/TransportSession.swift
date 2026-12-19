@@ -936,8 +936,12 @@ public actor TransportSession {
     /// landed on a 1× surface even though the mode explicitly described 2×.
     private let appleVirtualDisplayMaximumPixelWidth: UInt32 = 8_192
     private let appleVirtualDisplayMaximumPixelHeight: UInt32 = 8_192
-    /// Once SetEncodings starts capture, replacements must wait for actual
-    /// video. The opening display is configured before that boundary.
+    /// A staged virtual-display replacement must wait until the initial Apple
+    /// media graph emits video. Sending command 29 before SetEncodings blocks
+    /// `screensharingd`'s single select/accept loop while Pro Mode and screen
+    /// monitoring are still inactive, and sending it between Message 2 and the
+    /// first RTP packet can retire the physical capture graph before it
+    /// installs a source.
     private var completedInitialAppleMediaNegotiation = false
     /// Catalyst replaces ConnectionView with the live desktop immediately
     /// after the first source arrives. Those two views can report slightly
@@ -1658,6 +1662,15 @@ public actor TransportSession {
     /// Number of distinct video RTP sources (screen bands) seen this session.
     public var videoSourceCount: Int {
         appleMediaVideoSSRCChannels.count
+    }
+
+    /// Whether the server has announced an Apple AVC media generation
+    /// (message 1) and has not yet sent its matching answer (message 2).
+    /// While true, the remote `ScreensharingAgent` is still configuring its
+    /// audio and video streams, so media-arrival watchdogs must not treat the
+    /// absence of RTP packets as a failed stream profile.
+    public var isAwaitingAppleMediaAnswer: Bool {
+        appleMediaGenerationTracker.isAwaitingAnswer
     }
 
     /// Diagnostic mapping from authenticated remote video SSRCs to negotiated
@@ -2420,15 +2433,6 @@ public actor TransportSession {
                 || appleServerCapabilities?.announcesSessionSelection == true {
                 try await selectAppleSession()
             }
-            // SetEncodings can start the first capture immediately. Install
-            // the measured virtual desktop first, before there is a physical
-            // stream to tear down. A late measurement still uses the staged
-            // resize path once the initial video sources are ready.
-            if requestsVirtualDisplays, usesAppleVirtualDisplays,
-               let opening = pendingRemoteDisplaySize {
-                try await sendAppleVirtualDisplaySize(opening)
-                sentAppleMediaInitialSetDisplay = true
-            }
         } else if let appleServerCapabilities {
             if appleServerCapabilities.announcesSessionSelection {
                 try await selectAppleSession()
@@ -2442,10 +2446,8 @@ public actor TransportSession {
             }
         }
 
-        // The Mac does not repeat ServerInit for a virtual display. Bootstrap
-        // both the first update request and the viewer with the active size.
         let serverInit = ServerInit(
-            framebufferWidth: fbWidth, framebufferHeight: fbHeight, pixelFormat: pf, name: name)
+            framebufferWidth: width, framebufferHeight: height, pixelFormat: pf, name: name)
         let actions = stateMachine.handle(event: .receivedServerInit(serverInit))
         emitState()
         // High Performance still begins with the ordinary post-ServerInit

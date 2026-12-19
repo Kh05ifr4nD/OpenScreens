@@ -17,7 +17,7 @@ final class TransportSessionScriptedTests: XCTestCase {
         try await verifyPasswordStartup(sized: false, supportsVirtual: false)
     }
 
-    func testOpeningDisplayPrecedesMediaAndRequiresServerSupport() async throws {
+    func testOpeningVirtualDisplayWaitsForInitialMediaBeforeSendingCommand29() async throws {
         try await verifyPasswordStartup(sized: true, supportsVirtual: true)
         try await verifyPasswordStartup(sized: true, supportsVirtual: false)
     }
@@ -60,24 +60,21 @@ final class TransportSessionScriptedTests: XCTestCase {
         }
         try await session.connect()
 
+        // Never send command 29 (HandleSetDisplayConfiguration) before
+        // SetPixelFormat and SetEncodings: screensharingd handles command 29
+        // synchronously on its single select/accept loop before Pro Mode or
+        // screen monitoring are active, blocking media negotiation and new
+        // viewer connections if WindowServer display reconfiguration is slow.
         var expectedAfterAuth = Data([0xc1])
         expectedAfterAuth.append(Self.appleSessionSelectionMessage())
-        let early = sized && supportsVirtual
-        if early {
-            let displays = appleVirtualDisplays(
-                count: 1, name: "rootshell Virtual Display",
-                pixelWidth: 2048, pixelHeight: 1440, pointWidth: 1024, pointHeight: 720,
-                maximumPixelWidth: 8192, maximumPixelHeight: 8192)
-            expectedAfterAuth.append(ClientMessage.appleDisplayConfiguration(.init(displays: displays)).serialize())
-        }
         expectedAfterAuth.append(ClientMessage.setPixelFormat(.bgra8888).serialize())
         expectedAfterAuth.append(ClientMessage.setEncodings(encodings).serialize())
         expectedAfterAuth.append(ClientMessage.framebufferUpdateRequest(
             incremental: false,
             x: 0,
             y: 0,
-            width: early ? 2048 : 2880,
-            height: early ? 1440 : 1800).serialize())
+            width: 2880,
+            height: 1800).serialize())
 
         let bytesBeforeClientInit = ProtocolVersion.apple.wireBytes().count
             + 1 // selected VNC security type
@@ -99,6 +96,8 @@ final class TransportSessionScriptedTests: XCTestCase {
             atLeast: expectedCount + 1,
             timeout: .milliseconds(200))
         XCTAssertNil(unexpectedExtraBytes)
+        let awaitingBeforeMessageOne = await session.isAwaitingAppleMediaAnswer
+        XCTAssertFalse(awaitingBeforeMessageOne)
 
         var mediaMessageOne = Data(repeating: 0, count: 36)
         mediaMessageOne[1] = 1 // version 1
@@ -127,8 +126,10 @@ final class TransportSessionScriptedTests: XCTestCase {
         let mediaOffer = observedOffers?.first
         XCTAssertEqual(mediaOffer?.messageType, 1)
         XCTAssertEqual(mediaOffer?.videoStream1UDPPort, fixture.port)
-        XCTAssertEqual(mediaOffer?.width, early ? 2048 : 2880)
-        XCTAssertEqual(mediaOffer?.height, early ? 1440 : 1800)
+        XCTAssertEqual(mediaOffer?.width, 2880)
+        XCTAssertEqual(mediaOffer?.height, 1800)
+        let awaitingAfterMessageOne = await session.isAwaitingAppleMediaAnswer
+        XCTAssertTrue(awaitingAfterMessageOne)
 
         await session.disconnect()
     }
@@ -141,7 +142,7 @@ final class TransportSessionScriptedTests: XCTestCase {
         try await verifySRPStartup(fitted: false)
     }
 
-    func testAppleSRPFittedDisplayBeforeEncodingsAndMediaRequest() async throws {
+    func testAppleSRPFittedDisplayDefersCommand29UntilInitialMedia() async throws {
         try await verifySRPStartup(fitted: true)
     }
 
@@ -195,7 +196,7 @@ final class TransportSessionScriptedTests: XCTestCase {
         let burstTail = ClientMessage.appleMediaStreamRequest.serialize()
             + ClientMessage.framebufferUpdateRequest(
                 incremental: false, x: 0, y: 0,
-                width: fitted ? 2048 : 1280, height: fitted ? 1440 : 800).serialize()
+                width: 1280, height: 800).serialize()
         let sentRequest = await Self.waitUntil {
             guard let sent = await fixture.waitForClientBytes(atLeast: afterStepThree) else {
                 return false
@@ -207,10 +208,10 @@ final class TransportSessionScriptedTests: XCTestCase {
         let beforeMessageOne = try XCTUnwrap(beforeMessageOneBytes).count
         if fitted {
             let opening = try XCTUnwrap(beforeMessageOneBytes).dropFirst(afterStepThree + 1)
-            XCTAssertEqual(opening.first, AppleServerCapabilities.displayConfigurationCommand)
             let prefix = ClientMessage.setPixelFormat(.bgra8888).serialize()
                 + ClientMessage.setEncodings(encodings).serialize()
-            XCTAssertNotNil(opening.range(of: prefix))
+            XCTAssertTrue(opening.starts(with: prefix))
+            XCTAssertNotEqual(opening.first, AppleServerCapabilities.displayConfigurationCommand)
         }
 
         var mediaMessageOne = Data(repeating: 0, count: 36)

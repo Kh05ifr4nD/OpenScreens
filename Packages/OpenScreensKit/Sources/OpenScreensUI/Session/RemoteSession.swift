@@ -349,11 +349,35 @@ public final class RemoteSession: Identifiable {
 
     /// The mode the connection is actually running in.
     public var activeQuality: QualityMode {
-        if engine.isHighPerformanceMode { return .highPerformance }
-        switch engine.configuration.videoQualityMode {
+        Self.resolvedActiveQuality(
+            isHighPerformanceMode: engine.isHighPerformanceMode,
+            videoQualityMode: engine.configuration.videoQualityMode,
+            isConnected: isConnected,
+            isAppleServer: engine.serverCapabilities != nil,
+            hasFallbackReason: engine.highPerformanceFallbackReason != nil,
+            hasStandardPicture: engine.hasStandardPicture || engine.currentImage != nil)
+    }
+
+    static func resolvedActiveQuality(
+        isHighPerformanceMode: Bool,
+        videoQualityMode: VNCConfiguration.VideoQualityMode,
+        isConnected: Bool,
+        isAppleServer: Bool,
+        hasFallbackReason: Bool,
+        hasStandardPicture: Bool
+    ) -> QualityMode {
+        if isHighPerformanceMode { return .highPerformance }
+        switch videoQualityMode {
         case .adaptive:
-            // Asked for High Performance but the stream is not up (yet).
-            return isConnected ? .standard : .highPerformance
+            guard isConnected else { return .highPerformance }
+            // Keep showing High Performance while an Apple server is still
+            // negotiating its media stream; only report Standard after an
+            // actual fallback, a Standard framebuffer picture, or a non-Apple
+            // server that never negotiates Apple media.
+            if isAppleServer, !hasFallbackReason, !hasStandardPicture {
+                return .highPerformance
+            }
+            return .standard
         case .standard: return .standard
         case .fullQuality: return .fullQuality
         }

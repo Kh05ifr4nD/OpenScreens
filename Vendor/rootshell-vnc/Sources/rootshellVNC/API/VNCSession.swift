@@ -839,6 +839,10 @@ public final class VNCSession {
     /// The latest rendered framebuffer image, suitable for display.
     public var currentImage: CGImage?
 
+    /// Whether this connection has presented a Standard RFB framebuffer picture
+    /// (either via ``framebufferPresenter`` or ``currentImage``).
+    public private(set) var hasStandardPicture: Bool = false
+
     /// Drag-and-drop file transfer with a Mac.
     public let fileTransfers = VNCFileTransferController()
 
@@ -4883,6 +4887,7 @@ public final class VNCSession {
                 currentImage = nil
             }
             framebufferPresenter.present(surface)
+            hasStandardPicture = true
             leftOverFramebufferPictureSize = nil
             considerAppleLoginVisionFrame(
                 .pixelBuffer(surface),
@@ -4903,6 +4908,7 @@ public final class VNCSession {
                 }
                 currentImage = image
             }
+            hasStandardPicture = true
             leftOverFramebufferPictureSize = nil
             considerAppleLoginVisionFrame(
                 .image(image),
@@ -4938,6 +4944,7 @@ public final class VNCSession {
         framebufferUpdateDelivery = .requested
         initialFramePresentationTracker.reset()
         standardFramebufferHasPresentablePixels = false
+        hasStandardPicture = false
         deferredFramebufferRects.removeAll(keepingCapacity: true)
         deferredFramebufferBytes = 0
     }
@@ -5282,6 +5289,20 @@ public final class VNCSession {
             let watchdogManager = manager
             let log = logger
             Task { [weak self, weak transport, weak watchdogManager, recoveryCoordinator] in
+                // Do not spend the post-answer video arrival budget while the
+                // remote Mac is still configuring its AVC audio/video streams
+                // between message 1 and message 2.
+                for _ in 1...60 {
+                    guard let transport, let m = watchdogManager, m.isStreamActive,
+                          m.decodeProgress.streamGeneration == streamGeneration,
+                          m.currentMediaGeneration == startingMediaGeneration else { return }
+                    if initialTileCount > 0, decodedBands.count >= initialTileCount {
+                        self?.noteMediaBootstrapHealthy()
+                        return
+                    }
+                    guard await transport.isAwaitingAppleMediaAnswer else { break }
+                    try? await Task.sleep(for: .milliseconds(250))
+                }
                 var firAttempts = 0
                 var lastStatus = (decoded: 0, sources: 0)
                 for tick in 1...14 {
@@ -5659,7 +5680,7 @@ public final class VNCSession {
             } else {
                 await transport.setAppleMediaSenderClockSink(nil)
             }
-            await transport.setAppleMediaGenerationSink { generation, numberOfTiles in
+            await transport.setAppleMediaGenerationSink { [weak self, weak transport] generation, numberOfTiles in
                 generationTransitionKick()
                 playbackSynchronizer?.reset()
                 videoPacketCoalescer.discardPending()
@@ -5690,6 +5711,26 @@ public final class VNCSession {
                     // this generation live, otherwise the atomic renderer can
                     // retain the old whole-screen frame forever.
                     Task { [weak self, weak transport, weak sinkManager, recoveryCoordinator] in
+                        // A display switch triggers message 1 immediately, but
+                        // `ScreensharingAgent` may need several seconds to
+                        // configure its replacement AVCAudioStream/AVCVideoStream
+                        // before sending message 2 and the first RTP packet.
+                        // Wait for message 2 (bounded to 20 s) so a slow server
+                        // setup is not misclassified as a dead 1-tile profile.
+                        for _ in 1...80 {
+                            guard let transport,
+                                  let manager = sinkManager,
+                                  manager.isStreamActive,
+                                  manager.currentMediaGeneration == generation else { return }
+                            if decodedBands.count >= numberOfTiles {
+                                await MainActor.run { [weak self] in
+                                    self?.noteMediaBootstrapHealthy()
+                                }
+                                return
+                            }
+                            guard await transport.isAwaitingAppleMediaAnswer else { break }
+                            try? await Task.sleep(for: .milliseconds(250))
+                        }
                         for attempt in 1...8 {
                             try? await Task.sleep(for: .seconds(1))
                             guard let transport,
