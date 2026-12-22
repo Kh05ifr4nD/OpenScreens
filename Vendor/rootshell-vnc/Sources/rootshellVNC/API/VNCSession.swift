@@ -2844,7 +2844,7 @@ public final class VNCSession {
     }
 
     public var presentedFramebufferSize: CGSize {
-        if let leftOverFramebufferPictureSize {
+        if !isHighPerformanceMode, let leftOverFramebufferPictureSize {
             return leftOverFramebufferPictureSize
         }
         return presentedFramebufferRegion?.size ?? CGSize(
